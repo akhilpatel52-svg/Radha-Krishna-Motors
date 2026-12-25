@@ -388,7 +388,7 @@ function openAdmin(){var el=document.getElementById("adminPanel");el.classList.a
 function clearTestData(){if(!confirm("Test order, cart ane naam saaf karvu chhe? (Clear test orders, cart and saved details?)"))return;
 ["rkm_orders","rkm_cart","rkm_customer","rkm_codes"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
 orders=[];cart={};customer=null;codes={};
-render();renderCart();renderMyOrders();alert("Saaf thai gayu ✅ (Cleared)");}
+render();renderCart();renderMyOrders();renderAdmin();alert("Saaf thai gayu ✅ (Cleared)");}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open")}
 function adminLogin(){if(document.getElementById("adminPin").value===ADMIN_PIN){adminOK=true;
     document.getElementById("adminLogin").style.display="none";
