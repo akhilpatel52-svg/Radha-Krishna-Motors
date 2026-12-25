@@ -175,8 +175,8 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
       <div id="adminProducts"></div>
       <h2 style="margin-top:20px">PIN બદલો (Change PIN)</h2>
       <label>નવો PIN (New PIN — 4 થી 8 અંક)</label><input id="newPin" type="password" inputmode="numeric" placeholder="New PIN">
-      <button class="btn" onclick="changePin()">PIN બદલો (Change PIN)</button>
-      <button class="btn white" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
+      <button class="btn" id="pinBtn" onclick="changePin()">PIN બદલો (Change PIN)</button>
+      <button class="btn white" id="clearBtn" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
       <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
     </div>
   </section>
@@ -389,13 +389,13 @@ function showTab(t){document.getElementById("shopView").style.display=t==="shop"
 function openAdmin(){var el=document.getElementById("adminPanel");el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
   if(adminOK)renderAdmin()}
 function changePin(){var v=document.getElementById("newPin").value.trim();
-if(!/^\d{4,8}$/.test(v)){alert("PIN 4 thi 8 ank no hovo joiye (PIN must be 4-8 digits)");return}
+if(!/^\d{4,8}$/.test(v)){var b=document.getElementById("pinBtn");if(b)b.textContent="PIN 4-8 ank no rakho";return}
 ADMIN_PIN=v;save("rkm_pin",v);document.getElementById("newPin").value="";
-alert("PIN badlai gayo ✅ (PIN changed). Navo PIN yaad rakho!");}
-function clearTestData(){if(!confirm("Test order, cart ane naam saaf karvu chhe? (Clear test orders, cart and saved details?)"))return;
-["rkm_orders","rkm_cart","rkm_customer","rkm_codes"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
+var b=document.getElementById("pinBtn");if(b)b.textContent="✅ PIN badlai gayo (PIN Changed)";}
+function clearTestData(){["rkm_orders","rkm_cart","rkm_customer","rkm_codes"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
 orders=[];cart={};customer=null;codes={};
-render();renderCart();renderMyOrders();renderAdmin();alert("Saaf thai gayu ✅ (Cleared)");}
+render();renderCart();renderMyOrders();renderAdmin();
+var b=document.getElementById("clearBtn");if(b){b.textContent="✅ Saaf thai gayu (Cleared)";setTimeout(function(){b.textContent="🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)"},3000)}}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open")}
 function adminLogin(){if(document.getElementById("adminPin").value===ADMIN_PIN){adminOK=true;
     document.getElementById("adminLogin").style.display="none";
