@@ -80,6 +80,30 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .adminsec{display:none}.adminsec.on{display:block}
 .custrow{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
 footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line-height:1.7}
+
+#printArea{display:none}
+@media print{
+@page{size:A4;margin:14mm}
+body{padding:0;background:#fff}
+body>*:not(#printArea){display:none!important}
+#printArea{display:block!important;font-family:'Noto Sans Gujarati',Arial,sans-serif}
+#printArea,#printArea *{color:#000!important;background:#fff!important;box-shadow:none!important}
+.pr-head{text-align:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px}
+.pr-head h1{font-size:24px;margin-bottom:4px}
+.pr-head .pr-sub{font-size:14px}
+.pr-head .pr-sum{font-size:16px;font-weight:800;margin-top:8px}
+.pr-order{border:1.5px solid #000;border-radius:8px;padding:14px;margin-bottom:16px;page-break-inside:avoid;break-inside:avoid}
+.pr-order~.pr-order{page-break-before:always}
+.pr-order h2{font-size:19px;margin-bottom:6px}
+.pr-meta{font-size:14px;line-height:1.7;margin-bottom:10px}
+.pr-table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+.pr-table th,.pr-table td{border:1px solid #000;padding:7px 9px;text-align:left;vertical-align:top}
+.pr-table th{font-weight:800}
+.pr-table .pr-num{text-align:right;white-space:nowrap}
+.pr-totals{font-size:15px;line-height:1.8;text-align:right}
+.pr-totals .pr-grand{font-size:19px;font-weight:800;border-top:2px solid #000;padding-top:6px;margin-top:6px}
+.pr-empty{text-align:center;font-size:16px;padding:30px 10px}
+}
 </style>
 </head>
 <body>
@@ -167,6 +191,9 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
           <option value="1">આજ (Today)</option><option value="7">છેલ્લા 7 દિવસ (Last 7 days)</option>
           <option value="10">છેલ્લા 10 દિવસ (Last 10 days)</option><option value="3650">બધા (All)</option>
         </select>
+        <button class="btn" id="printTodayBtn" onclick="printOrders('today')">🖨️ આજના ઓર્ડર પ્રિન્ટ કરો (Print Today's Orders)</button>
+        <button class="btn" id="printListedBtn" onclick="printOrders('listed')">🖨️ પસંદ કરેલા ઓર્ડર પ્રિન્ટ (Print Listed Orders)</button>
+        <div class="hint">નોંધ: પ્રિન્ટ ફક્ત આ ડિવાઇસના ઓર્ડરની થશે; ગ્રાહકના ફોનના ઓર્ડર WhatsApp પર મળશે — બધા ઓર્ડર PC પર પ્રિન્ટ કરવા ડેટાબેઝ જોઈશે. (Print is from this device only; customer-phone orders come on WhatsApp — printing all orders on PC needs the database.)</div>
         <div id="adminOrders"></div>
       </div>
 
@@ -220,6 +247,7 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
 <footer id="pageFooter">Radha Krishna Motors • Sanand, Ahmedabad<br>WhatsApp: <a href="https://wa.me/918128146802">+91 81281 46802</a><br>₹3,000 નીચે ડિલિવરી ₹150 • ₹3,000+ ડિલિવરી ₹100 • ₹10,000+ FREE ડિલિવરી</footer>
 <button class="cartbar" id="cartBar" onclick="toggleCart()">🛒 કાર્ટ જુઓ (View Cart) — ₹0</button>
 
+<div id="printArea"></div>
 <script>
 "use strict";
 /* Owner settings — change PIN here. NOTE: UPI ID below is assumed from the mobile
@@ -414,7 +442,42 @@ function orderHtml(o,admin){var d=new Date(o.date);
   '<div class="line total"><span>કુલ (Total) • '+esc(o.payment)+"</span><b>"+money(o.total)+"</b></div>"+
   '<div class="steps">મળ્યો → કન્ફર્મ → પેક → ડિલિવરી પર → મળી ગયો<br>Received → Confirm → Packed → Out for delivery → Delivered</div>'+
   (admin?'<label>સ્ટેટસ બદલો (Change Status)</label><select onchange="setStatus(\''+o.id+'\',this.value)">'+
-    Object.keys(STATUS_GU).map(function(s){return '<option'+(s===o.status?" selected":"")+">"+s+"</option>"}).join("")+"</select>"+'<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button>':"")+"</div>"}
+    Object.keys(STATUS_GU).map(function(s){return '<option'+(s===o.status?" selected":"")+">"+s+"</option>"}).join("")+"</select>"+'<button class="btn" onclick="printOneOrder(\''+o.id+'\')">🖨️ પ્રિન્ટ (Print)</button>'+'<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button>':"")+"</div>"}
+
+function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{};
+  var rows=(o.items||[]).map(function(i){return '<tr><td>'+esc(i.name)+'</td><td class="pr-num">'+esc(i.qty)+' nos</td><td class="pr-num">'+money(Number(i.total)||0)+'</td></tr>'}).join("");
+  return '<div class="pr-order"><h2>ઓર્ડર (Order) '+esc(o.id)+'</h2>'+
+  '<div class="pr-meta">તારીખ (Date): '+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"<br>"+
+  'ગ્રાહક (Customer): <b>'+esc(c.name||"—")+'</b> • કોડ (Code): '+esc(c.code||"—")+"<br>"+
+  'ગેરેજ (Garage): '+esc(c.garage||"—")+"<br>"+
+  'મોબાઈલ (Mobile): '+esc(c.mobile||"—")+"<br>"+
+  'સરનામું (Address): '+esc(c.address||"—")+"</div>"+
+  '<table class="pr-table"><tr><th>વસ્તુ (Item)</th><th class="pr-num">જથ્થો (Qty)</th><th class="pr-num">રકમ (Amount)</th></tr>'+rows+"</table>"+
+  '<div class="pr-totals">'+
+  (o.subtotal!=null?'પેટા કુલ (Subtotal): '+money(Number(o.subtotal)||0)+"<br>":"")+
+  'ડિલિવરી (Delivery): '+(Number(o.delivery)===0?"FREE":money(Number(o.delivery)||0))+"<br>"+
+  '<div class="pr-grand">કુલ (Grand Total): '+money(Number(o.total)||0)+"</div>"+
+  'પેમેન્ટ (Payment): '+esc(o.payment||"—")+"<br>"+
+  'સ્ટેટસ (Status): '+esc(STATUS_GU[o.status]||o.status||"—")+"</div></div>"}
+function buildPrintHtml(label,list){var total=list.reduce(function(s,o){return s+(Number(o.total)||0)},0);
+  var now=new Date();
+  return '<div class="pr-head"><h1>Radha Krishna Motors — Sanand, Ahmedabad</h1>'+
+  '<div class="pr-sub">'+esc(label)+" • "+now.toLocaleDateString("en-IN")+" "+now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"</div>"+
+  '<div class="pr-sum">કુલ ઓર્ડર (Total Orders): '+list.length+' • કુલ વેચાણ (Total Sale): '+money(total)+"</div></div>"+
+  (list.length?list.map(printOrderBlock).join(""):'<div class="pr-empty">કોઈ ઓર્ડર નથી (No orders)</div>')}
+function doPrint(label,list){document.getElementById("printArea").innerHTML=buildPrintHtml(label,list);window.print()}
+function printOrders(mode){var list,label;
+  if(mode==="today"){var today=new Date();today.setHours(0,0,0,0);
+    list=orders.filter(function(o){return new Date(o.date)>=today}).slice().reverse();
+    label="આજના ઓર્ડર (Today's Orders)"}
+  else{var days=Number(document.getElementById("orderRange").value),
+      from=new Date(Date.now()-(days-1)*86400000);from.setHours(0,0,0,0);
+    list=orders.filter(function(o){return new Date(o.date)>=from}).slice().reverse();
+    label=days===1?"આજના ઓર્ડર (Today's Orders)":days===7?"છેલ્લા 7 દિવસના ઓર્ડર (Last 7 Days Orders)":
+      days===10?"છેલ્લા 10 દિવસના ઓર્ડર (Last 10 Days Orders)":"બધા ઓર્ડર (All Orders)"}
+  doPrint(label,list)}
+function printOneOrder(id){for(var i=0;i<orders.length;i++)
+  if(orders[i].id===id){doPrint("ઓર્ડર (Order) "+id,[orders[i]]);return}}
 function renderMyOrders(){document.getElementById("myOrders").innerHTML=orders.length?
   orders.slice().reverse().map(function(o){return orderHtml(o,false)}).join("")
   :'<div class="empty">હજુ કોઈ ઓર્ડર નથી (No orders yet)</div>'}
