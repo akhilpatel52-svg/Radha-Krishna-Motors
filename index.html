@@ -360,8 +360,7 @@ function placeOrder(addToPrev){var es=cartEntries();if(!es.length){alert("કા
   save("rkm_orders",orders);
   var msg=orderText(c,snap,sub,del,grand,pay,note);
   cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();
-  window.open("https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg),"_blank");
-  alert("ઓર્ડર મોકલાઈ ગયો! WhatsApp માં Send દબાવજો.\n(Order ready — press Send in WhatsApp.)")}
+  location.href="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg)}
 var STATUS_GU={"Received":"મળ્યો (Received)","Confirm":"કન્ફર્મ (Confirm)","Packed":"પેક થયો (Packed)","Out for delivery":"ડિલિવરી પર નીકળ્યો (Out for delivery)","Delivered":"મળી ગયો (Delivered)"};
 function orderHtml(o,admin){var d=new Date(o.date);
   return '<div class="order"><b>'+esc(o.id)+"</b> • "+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+
