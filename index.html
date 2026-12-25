@@ -74,6 +74,11 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .stat{background:var(--soft);border-radius:12px;padding:10px;text-align:center}
 .stat b{font-size:19px;color:#000;display:block}
 .empty{text-align:center;color:var(--grey);padding:26px 10px}
+.adminmenu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.adminmenu button{padding:14px 8px;border-radius:13px;border:2px solid var(--darkred);background:#fff;color:#111;font-weight:800;font-family:inherit;font-size:15px;line-height:1.35}
+.adminmenu button.on{background:var(--red);color:#111}
+.adminsec{display:none}.adminsec.on{display:block}
+.custrow{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
 footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line-height:1.7}
 </style>
 </head>
@@ -88,7 +93,7 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
   <div class="banners" id="banners"></div>
   <div class="notice" id="notice" style="display:none"></div>
 
-  <div class="tabs">
+  <div class="tabs" id="mainTabs">
     <button id="tabShop" class="on" onclick="showTab('shop')">🛒 દુકાન (Shop)</button>
     <button id="tabOrders" onclick="showTab('orders')">📦 મારા ઓર્ડર (My Orders)</button>
   </div>
@@ -137,51 +142,82 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
     <div id="adminLogin">
       <label>PIN નાખો (Enter PIN)</label>
       <input id="adminPin" type="password" inputmode="numeric" placeholder="PIN">
-      <button class="btn" onclick="adminLogin()">ખોલો (Open)</button>
+      <button class="btn" id="loginBtn" onclick="adminLogin()">ખોલો (Open)</button>
+      <button class="btn white" onclick="closeAdmin()">✕ બંધ કરો (Close)</button>
     </div>
     <div id="adminBody" style="display:none">
       <div class="hint"><b>નોંધ:</b> અત્યારે રેટ / સ્ટોકના ફેરફાર ફક્ત <b>આ ફોન પર</b> લાગુ થશે. બધા ગ્રાહકોને લાઈવ દેખાય એ માટે ડેટાબેઝ (Firebase) સેટઅપ પછી થશે.<br><b>Note:</b> Rate/stock changes currently apply on <b>this device only</b>. Live sync for all customers comes with database setup.</div>
-      <div class="stats">
-        <div class="stat"><b id="stOrders">0</b>આજના ઓર્ડર<br>Today Orders</div>
-        <div class="stat"><b id="stConfirm">0</b>કન્ફર્મ<br>Confirmed</div>
-        <div class="stat"><b id="stSale">₹0</b>આજનું વેચાણ<br>Today Sale</div>
+      <div class="adminmenu">
+        <button id="admBtn-orders" class="on" onclick="showAdminSection('orders')">📦 ઓર્ડર<br>(Orders)</button>
+        <button id="admBtn-customers" onclick="showAdminSection('customers')">👥 ગ્રાહક / કોડ<br>(Customers / Code)</button>
+        <button id="admBtn-rates" onclick="showAdminSection('rates')">🏷️ રેટ અને સ્ટોક<br>(Rate &amp; Stock)</button>
+        <button id="admBtn-add" onclick="showAdminSection('add')">➕ પ્રોડક્ટ ઉમેરો<br>(Add Product)</button>
+        <button id="admBtn-notice" onclick="showAdminSection('notice')">📢 નોટિસ અને બેનર<br>(Notice &amp; Banner)</button>
+        <button id="admBtn-settings" onclick="showAdminSection('settings')">⚙️ સેટિંગ<br>(Settings)</button>
       </div>
-      <label>ઓર્ડર જુઓ (View Orders)</label>
-      <select id="orderRange" onchange="renderAdmin()">
-        <option value="1">આજ (Today)</option><option value="7">છેલ્લા 7 દિવસ (Last 7 days)</option>
-        <option value="10">છેલ્લા 10 દિવસ (Last 10 days)</option><option value="3650">બધા (All)</option>
-      </select>
-      <div id="adminOrders"></div>
 
-      <h2 style="margin-top:20px">નોટિસ (Notice)</h2>
-      <textarea id="noticeText" rows="2" placeholder="દા.ત. આજે વરસાદને કારણે ડિલિવરી બંધ છે, ઓર્ડર લેવાશે"></textarea>
-      <button class="btn" onclick="saveNotice()">નોટિસ સેવ કરો (Save Notice)</button>
+      <div class="adminsec on" id="sec-orders">
+        <div class="stats">
+          <div class="stat"><b id="stOrders">0</b>આજના ઓર્ડર<br>Today Orders</div>
+          <div class="stat"><b id="stConfirm">0</b>કન્ફર્મ<br>Confirmed</div>
+          <div class="stat"><b id="stSale">₹0</b>આજનું વેચાણ<br>Today Sale</div>
+        </div>
+        <label>ઓર્ડર જુઓ (View Orders)</label>
+        <select id="orderRange" onchange="renderAdmin()">
+          <option value="1">આજ (Today)</option><option value="7">છેલ્લા 7 દિવસ (Last 7 days)</option>
+          <option value="10">છેલ્લા 10 દિવસ (Last 10 days)</option><option value="3650">બધા (All)</option>
+        </select>
+        <div id="adminOrders"></div>
+      </div>
 
-      <h2 style="margin-top:20px">બેનર લખાણ (Banner Text — એક લાઈન = એક બેનર)</h2>
-      <textarea id="bannerText" rows="5"></textarea>
-      <button class="btn" onclick="saveBanners()">બેનર સેવ કરો (Save Banners)</button>
+      <div class="adminsec" id="sec-customers">
+        <h2>👥 ગ્રાહક શોધો (Search Customer)</h2>
+        <label>ગ્રાહક કોડ અથવા મોબાઈલ નંબર (Customer Code or Mobile Number)</label>
+        <input id="custSearch" inputmode="numeric" placeholder="દા.ત. 0001 અથવા 10 અંકનો મોબાઈલ" onkeydown="if(event.key==='Enter')searchCustomer()">
+        <button class="btn" onclick="searchCustomer()">🔍 શોધો (Search)</button>
+        <div id="custDetail"></div>
+        <h2 style="margin-top:20px">બધા ગ્રાહક (All Customers)</h2>
+        <div id="custList"></div>
+      </div>
 
-      <h2 style="margin-top:20px">નવું પ્રોડક્ટ (Add Product)</h2>
-      <label>નામ (Name)</label><input id="npName">
-      <label>કેટેગરી (Category)</label><select id="npCat"></select>
-      <label>ગાડી (Vehicle)</label><input id="npVehicle">
-      <label>બ્રાન્ડ (Brand)</label><input id="npBrand">
-      <label>રેટ ₹ (Rate)</label><input id="npRate" type="number">
-      <label>ઓછામાં ઓછી સંખ્યા (Min Qty)</label><input id="npMin" type="number" value="1">
-      <label>ફોટો લિંક (Photo URL — ખાલી રાખો તો 📦 દેખાશે)</label><input id="npImg">
-      <button class="btn" onclick="addProduct()">પ્રોડક્ટ ઉમેરો (Add)</button>
+      <div class="adminsec" id="sec-rates">
+        <h2>રેટ અને સ્ટોક (Rate &amp; Stock)</h2>
+        <div id="adminProducts"></div>
+      </div>
 
-      <h2 style="margin-top:20px">રેટ અને સ્ટોક (Rate &amp; Stock)</h2>
-      <div id="adminProducts"></div>
-      <h2 style="margin-top:20px">PIN બદલો (Change PIN)</h2>
-      <label>નવો PIN (New PIN — 4 થી 8 અંક)</label><input id="newPin" type="password" inputmode="numeric" placeholder="New PIN">
-      <button class="btn" id="pinBtn" onclick="changePin()">PIN બદલો (Change PIN)</button>
-      <button class="btn white" id="clearBtn" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
-      <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
+      <div class="adminsec" id="sec-add">
+        <h2>નવું પ્રોડક્ટ (Add Product)</h2>
+        <label>નામ (Name)</label><input id="npName">
+        <label>કેટેગરી (Category)</label><select id="npCat"></select>
+        <label>ગાડી (Vehicle)</label><input id="npVehicle">
+        <label>બ્રાન્ડ (Brand)</label><input id="npBrand">
+        <label>રેટ ₹ (Rate)</label><input id="npRate" type="number">
+        <label>ઓછામાં ઓછી સંખ્યા (Min Qty)</label><input id="npMin" type="number" value="1">
+        <label>ફોટો લિંક (Photo URL — ખાલી રાખો તો 📦 દેખાશે)</label><input id="npImg">
+        <button class="btn" id="addBtn" onclick="addProduct()">પ્રોડક્ટ ઉમેરો (Add)</button>
+      </div>
+
+      <div class="adminsec" id="sec-notice">
+        <h2>નોટિસ (Notice)</h2>
+        <textarea id="noticeText" rows="2" placeholder="દા.ત. આજે વરસાદને કારણે ડિલિવરી બંધ છે, ઓર્ડર લેવાશે"></textarea>
+        <button class="btn" id="noticeBtn" onclick="saveNotice()">નોટિસ સેવ કરો (Save Notice)</button>
+        <h2 style="margin-top:20px">બેનર લખાણ (Banner Text — એક લાઈન = એક બેનર)</h2>
+        <textarea id="bannerText" rows="5"></textarea>
+        <button class="btn" id="bannerBtn" onclick="saveBanners()">બેનર સેવ કરો (Save Banners)</button>
+      </div>
+
+      <div class="adminsec" id="sec-settings">
+        <h2>⚙️ સેટિંગ (Settings)</h2>
+        <h2 style="margin-top:14px">PIN બદલો (Change PIN)</h2>
+        <label>નવો PIN (New PIN — 4 થી 8 અંક)</label><input id="newPin" type="password" inputmode="numeric" placeholder="New PIN">
+        <button class="btn" id="pinBtn" onclick="changePin()">PIN બદલો (Change PIN)</button>
+        <button class="btn white" id="clearBtn" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
+        <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
+      </div>
     </div>
   </section>
 </div>
-<footer>Radha Krishna Motors • Sanand, Ahmedabad<br>WhatsApp: <a href="https://wa.me/918128146802">+91 81281 46802</a><br>₹3,000 નીચે ડિલિવરી ₹150 • ₹3,000+ ડિલિવરી ₹100 • ₹10,000+ FREE ડિલિવરી</footer>
+<footer id="pageFooter">Radha Krishna Motors • Sanand, Ahmedabad<br>WhatsApp: <a href="https://wa.me/918128146802">+91 81281 46802</a><br>₹3,000 નીચે ડિલિવરી ₹150 • ₹3,000+ ડિલિવરી ₹100 • ₹10,000+ FREE ડિલિવરી</footer>
 <button class="cartbar" id="cartBar" onclick="toggleCart()">🛒 કાર્ટ જુઓ (View Cart) — ₹0</button>
 
 <script>
@@ -236,6 +272,7 @@ function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     orders=load("rkm_orders",[]), customer=load("rkm_customer",null), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
+var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="";
 function products(){return BASE_PRODUCTS.concat(added).slice().sort(function(a,b){return (a.sort||99)-(b.sort||99)})}
 function findP(id){var ps=products();for(var i=0;i<ps.length;i++)if(ps[i].id===id)return ps[i];return null}
 function vkey(id,label){return id+"|"+label}
@@ -377,7 +414,7 @@ function orderHtml(o,admin){var d=new Date(o.date);
   '<div class="line total"><span>કુલ (Total) • '+esc(o.payment)+"</span><b>"+money(o.total)+"</b></div>"+
   '<div class="steps">મળ્યો → કન્ફર્મ → પેક → ડિલિવરી પર → મળી ગયો<br>Received → Confirm → Packed → Out for delivery → Delivered</div>'+
   (admin?'<label>સ્ટેટસ બદલો (Change Status)</label><select onchange="setStatus(\''+o.id+'\',this.value)">'+
-    Object.keys(STATUS_GU).map(function(s){return '<option'+(s===o.status?" selected":"")+">"+s+"</option>"}).join("")+"</select>":"")+"</div>"}
+    Object.keys(STATUS_GU).map(function(s){return '<option'+(s===o.status?" selected":"")+">"+s+"</option>"}).join("")+"</select>"+'<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button>':"")+"</div>"}
 function renderMyOrders(){document.getElementById("myOrders").innerHTML=orders.length?
   orders.slice().reverse().map(function(o){return orderHtml(o,false)}).join("")
   :'<div class="empty">હજુ કોઈ ઓર્ડર નથી (No orders yet)</div>'}
@@ -386,21 +423,96 @@ function showTab(t){document.getElementById("shopView").style.display=t==="shop"
   document.getElementById("tabShop").className=t==="shop"?"on":"";
   document.getElementById("tabOrders").className=t==="orders"?"on":"";
   if(t==="orders")renderMyOrders()}
-function openAdmin(){var el=document.getElementById("adminPanel");el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
-  if(adminOK)renderAdmin()}
+function openAdmin(){var el=document.getElementById("adminPanel");
+  if(el.classList.contains("open")){el.scrollIntoView({behavior:"smooth"});return}
+  adminReturnTab=document.getElementById("ordersView").style.display==="block"?"orders":"shop";
+  ["banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
+    document.getElementById(id).style.display="none"});
+  el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
+  if(adminOK){showAdminSection("orders");renderAdmin()}}
 function changePin(){var v=document.getElementById("newPin").value.trim();
-if(!/^\d{4,8}$/.test(v)){var b=document.getElementById("pinBtn");if(b)b.textContent="PIN 4-8 ank no rakho";return}
+if(!/^\d{4,8}$/.test(v)){btnFeedback("pinBtn","PIN 4-8 ank no rakho (PIN must be 4-8 digits)","PIN બદલો (Change PIN)");return}
 ADMIN_PIN=v;save("rkm_pin",v);document.getElementById("newPin").value="";
-var b=document.getElementById("pinBtn");if(b)b.textContent="✅ PIN badlai gayo (PIN Changed)";}
+btnFeedback("pinBtn","✅ PIN badlai gayo (PIN Changed)","PIN બદલો (Change PIN)");}
 function clearTestData(){["rkm_orders","rkm_cart","rkm_customer","rkm_codes"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
-orders=[];cart={};customer=null;codes={};
+orders=[];cart={};customer=null;codes={};removeArm={};currentCustMobile="";
 render();renderCart();renderMyOrders();renderAdmin();
-var b=document.getElementById("clearBtn");if(b){b.textContent="✅ Saaf thai gayu (Cleared)";setTimeout(function(){b.textContent="🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)"},3000)}}
-function closeAdmin(){document.getElementById("adminPanel").classList.remove("open")}
+document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
+btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
+function closeAdmin(){document.getElementById("adminPanel").classList.remove("open");
+  ["banners","mainTabs","cartPanel","cartBar","pageFooter"].forEach(function(id){
+    document.getElementById(id).style.display=""});
+  renderBanners();showTab(adminReturnTab||"shop");
+  document.getElementById("mainTabs").scrollIntoView({behavior:"smooth"})}
 function adminLogin(){if(document.getElementById("adminPin").value===ADMIN_PIN){adminOK=true;
     document.getElementById("adminLogin").style.display="none";
-    document.getElementById("adminBody").style.display="block";renderAdmin()}
-  else alert("PIN ખોટો છે (Wrong PIN)")}
+    document.getElementById("adminBody").style.display="block";
+    showAdminSection("orders");renderAdmin()}
+  else btnFeedback("loginBtn","PIN ખોટો છે, ફરી નાખો (Wrong PIN, try again)","ખોલો (Open)")}
+function btnFeedback(id,msg,orig){var b=document.getElementById(id);if(!b)return;
+  b.textContent=msg;setTimeout(function(){b.textContent=orig},3000)}
+function showAdminSection(name){adminSection=name;
+  ["orders","customers","rates","add","notice","settings"].forEach(function(s){
+    document.getElementById("sec-"+s).className="adminsec"+(s===name?" on":"");
+    document.getElementById("admBtn-"+s).className=s===name?"on":""});
+  if(name==="customers")renderCustomers()}
+function removeOrder(id,btn){
+  if(!removeArm[id]){removeArm[id]=true;
+    if(btn){btn.textContent="પાક્કું? ફરી દબાવો (Pakku? Tap again to remove)";
+      setTimeout(function(){if(removeArm[id]){delete removeArm[id];
+        btn.textContent="🗑 ઓર્ડર કાઢો (Remove Order)"}},4000)}
+    return}
+  delete removeArm[id];
+  for(var i=0;i<orders.length;i++){if(orders[i].id===id){orders.splice(i,1);break}}
+  save("rkm_orders",orders);renderAdmin();renderMyOrders();renderCart();
+  if(currentCustMobile)showCustomer(currentCustMobile)}
+function knownCustomers(){var map={};
+  Object.keys(codes).forEach(function(m){map[m]={mobile:m,code:codes[m],name:"",garage:"",address:""}});
+  orders.forEach(function(o){if(o.customer&&o.customer.mobile){var m=String(o.customer.mobile);
+    map[m]={mobile:m,code:o.customer.code||codes[m]||"",name:o.customer.name||"",
+      garage:o.customer.garage||"",address:o.customer.address||""}}});
+  return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){
+    return String(a.code||"9999").localeCompare(String(b.code||"9999"))||
+      String(a.mobile).localeCompare(String(b.mobile))})}
+function findCustomer(q){q=String(q==null?"":q).trim();if(!q)return null;
+  var list=knownCustomers(),digits=q.replace(/\D/g,""),i;
+  if(digits&&digits.length<=4){var code=("0000"+digits).slice(-4);
+    for(i=0;i<list.length;i++)if(list[i].code===code)return list[i]}
+  var mob=digits.length>10?digits.slice(-10):digits;
+  if(mob)for(i=0;i<list.length;i++)if(String(list[i].mobile)===mob)return list[i];
+  var low=q.toLowerCase();
+  for(i=0;i<list.length;i++)if((list[i].name+" "+list[i].garage).toLowerCase().indexOf(low)>=0)return list[i];
+  return null}
+function searchCustomer(){var c=findCustomer(document.getElementById("custSearch").value);
+  if(!c){currentCustMobile="";
+    document.getElementById("custDetail").innerHTML=
+      '<div class="empty">ગ્રાહક મળ્યો નહીં — Customer malyo nahi (Not found)</div>';return}
+  showCustomer(c.mobile)}
+function showCustomer(mobile){var list=knownCustomers(),c=null,i;
+  for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
+  var box=document.getElementById("custDetail");
+  if(!c){currentCustMobile="";
+    box.innerHTML='<div class="empty">ગ્રાહક મળ્યો નહીં — Customer malyo nahi (Not found)</div>';return}
+  currentCustMobile=String(c.mobile);
+  var mine=orders.filter(function(o){return o.customer&&String(o.customer.mobile)===String(c.mobile)})
+    .slice().reverse();
+  var total=mine.reduce(function(s,o){return s+(Number(o.total)||0)},0);
+  box.innerHTML='<div class="order"><h2>👤 '+esc(c.name||"—")+"</h2>"+
+    '<div class="line"><span>કોડ (Code)</span><b>'+esc(c.code||"—")+"</b></div>"+
+    '<div class="line"><span>ગેરેજ (Garage)</span><b>'+esc(c.garage||"—")+"</b></div>"+
+    '<div class="line"><span>મોબાઈલ (Mobile)</span><b>'+esc(c.mobile)+"</b></div>"+
+    '<div class="line"><span>સરનામું (Address)</span><b>'+esc(c.address||"—")+"</b></div>"+
+    '<div class="line total"><span>કુલ ઓર્ડર (Total Orders): '+mine.length+
+      '</span><b>'+money(total)+"</b></div></div>"+
+    (mine.length?mine.map(function(o){return orderHtml(o,true)}).join("")
+      :'<div class="empty">આ ગ્રાહકનો કોઈ ઓર્ડર નથી (No orders from this customer)</div>')}
+function renderCustomers(){var list=knownCustomers(),el=document.getElementById("custList");
+  if(!el)return;
+  el.innerHTML=list.length?list.map(function(c){
+    return '<button class="custrow" onclick="showCustomer(\''+esc(c.mobile)+'\')">'+
+      "<b>કોડ (Code) "+esc(c.code||"—")+"</b> • "+esc(c.name||"—")+"<br>"+
+      esc(c.garage||"—")+" • 📱 "+esc(c.mobile)+"</button>"}).join("")
+    :'<div class="empty">હજુ કોઈ ગ્રાહક નથી (No customers yet)</div>'}
 function renderAdmin(){if(!adminOK)return;
   var today=new Date();today.setHours(0,0,0,0);
   var todays=orders.filter(function(o){return new Date(o.date)>=today});
@@ -419,24 +531,27 @@ function renderAdmin(){if(!adminOK)return;
       return '<div class="adminitem"><span>'+esc(itemName(p,v))+"<br><small>Min "+p.min+"</small></span>"+
       '<input type="number" value="'+rateOf(p,v)+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
       '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(isOOS(p,v)?"checked":"")+
-      ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>"}).join("")}).join("")}
+      ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>"}).join("")}).join("");renderCustomers()}
 function setRate(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].rate=Number(val);
   save("rkm_overrides",overrides);render();renderCart()}
 function setOOS(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].oos=!!val;
   save("rkm_overrides",overrides);render()}
 function setStatus(id,status){orders.forEach(function(o){if(o.id===id)o.status=status});
-  save("rkm_orders",orders);renderAdmin();renderMyOrders();renderCart()}
+  save("rkm_orders",orders);renderAdmin();renderMyOrders();renderCart();
+  if(currentCustMobile)showCustomer(currentCustMobile)}
 function saveNotice(){save("rkm_notice",document.getElementById("noticeText").value.trim());renderBanners();
-  alert("નોટિસ સેવ થઈ (Notice saved)")}
+  btnFeedback("noticeBtn","✅ નોટિસ સેવ થઈ (Notice saved)","નોટિસ સેવ કરો (Save Notice)")}
 function saveBanners(){var lines=document.getElementById("bannerText").value.split("\n").map(function(s){return s.trim()}).filter(Boolean);
-  if(lines.length)save("rkm_banners",lines);renderBanners();alert("બેનર સેવ થયા (Banners saved)")}
+  if(lines.length)save("rkm_banners",lines);renderBanners();
+  btnFeedback("bannerBtn","✅ બેનર સેવ થયા (Banners saved)","બેનર સેવ કરો (Save Banners)")}
 function addProduct(){var name=document.getElementById("npName").value.trim(),
     rate=Number(document.getElementById("npRate").value),min=Math.max(1,Number(document.getElementById("npMin").value)||1);
-  if(!name||!(rate>0)){alert("નામ અને રેટ ભરો (Fill name and rate)");return}
+  if(!name||!(rate>0)){btnFeedback("addBtn","નામ અને રેટ ભરો (Fill name and rate)","પ્રોડક્ટ ઉમેરો (Add)");return}
   added.push({id:"custom-"+Date.now(),cat:document.getElementById("npCat").value,name:name,
     vehicle:document.getElementById("npVehicle").value.trim(),brand:document.getElementById("npBrand").value.trim(),
     img:document.getElementById("npImg").value.trim(),min:min,pack:1,sort:90,variants:[{label:"",rate:rate}]});
-  save("rkm_added",added);render();renderAdmin();alert("પ્રોડક્ટ ઉમેરાઈ ગયું (Product added)")}
+  save("rkm_added",added);render();renderAdmin();
+  btnFeedback("addBtn","✅ પ્રોડક્ટ ઉમેરાઈ ગયું (Product added)","પ્રોડક્ટ ઉમેરો (Add)")}
 renderBanners();render();renderCart();renderMyOrders();
 </script>
 </body>
