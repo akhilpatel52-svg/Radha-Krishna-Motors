@@ -173,6 +173,9 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
 
       <h2 style="margin-top:20px">રેટ અને સ્ટોક (Rate &amp; Stock)</h2>
       <div id="adminProducts"></div>
+      <h2 style="margin-top:20px">PIN બદલો (Change PIN)</h2>
+      <label>નવો PIN (New PIN — 4 થી 8 અંક)</label><input id="newPin" type="password" inputmode="numeric" placeholder="New PIN">
+      <button class="btn" onclick="changePin()">PIN બદલો (Change PIN)</button>
       <button class="btn white" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
       <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
     </div>
@@ -185,7 +188,7 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
 "use strict";
 /* Owner settings — change PIN here. NOTE: UPI ID below is assumed from the mobile
    number (8128146802@upi). Owner must confirm his real UPI ID before launch. */
-var ADMIN_PIN="1234";
+var ADMIN_PIN=load("rkm_pin","1234");
 var OWNER_WHATSAPP="918128146802";
 var OWNER_UPI="8128146802@upi";
 var CATEGORIES=["All Products","Engine Oil","Spark Plug","Brake Shoe","Chain Kit","Lever","Halogen","Bearing","Indicator"];
@@ -385,6 +388,10 @@ function showTab(t){document.getElementById("shopView").style.display=t==="shop"
   if(t==="orders")renderMyOrders()}
 function openAdmin(){var el=document.getElementById("adminPanel");el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
   if(adminOK)renderAdmin()}
+function changePin(){var v=document.getElementById("newPin").value.trim();
+if(!/^\d{4,8}$/.test(v)){alert("PIN 4 thi 8 ank no hovo joiye (PIN must be 4-8 digits)");return}
+ADMIN_PIN=v;save("rkm_pin",v);document.getElementById("newPin").value="";
+alert("PIN badlai gayo ✅ (PIN changed). Navo PIN yaad rakho!");}
 function clearTestData(){if(!confirm("Test order, cart ane naam saaf karvu chhe? (Clear test orders, cart and saved details?)"))return;
 ["rkm_orders","rkm_cart","rkm_customer","rkm_codes"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
 orders=[];cart={};customer=null;codes={};
