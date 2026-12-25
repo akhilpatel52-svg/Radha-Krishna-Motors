@@ -128,7 +128,7 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
       <label><input type="radio" name="pay" value="UPI Prepaid" onchange="renderCart()"> UPI Prepaid<br><small>પહેલા પેમેન્ટ</small></label>
     </div>
     <div id="upiBox"></div>
-    <button class="btn green" id="orderBtn" onclick="placeOrder(false)">WhatsApp પર ઓર્ડર મોકલો (Place Order)</button>
+    <a class="btn green" id="orderBtn" href="#" onclick="return placeOrder(false,this)" style="display:block;text-align:center;text-decoration:none">WhatsApp પર ઓર્ડર મોકલો (Place Order)</a>
     <div id="addToPrev"></div>
   </section>
 
@@ -306,7 +306,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
     'પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો. (Send payment screenshot on WhatsApp.)</div>':"";
   var prev=orders.length?orders[orders.length-1]:null,box=document.getElementById("addToPrev");
   if(prev&&(prev.status==="Received"||prev.status==="Confirm")&&es.length){
-    box.innerHTML='<button class="btn white" onclick="placeOrder(true)">➕ પાછલા ઓર્ડર ('+esc(prev.id)+') માં ઉમેરો (Add to Previous Order)</button>'+
+    box.innerHTML='<a class="btn white" href="#" style="display:block;text-align:center;text-decoration:none" onclick="return placeOrder(true,this)">➕ પાછલા ઓર્ડર ('+esc(prev.id)+') માં ઉમેરો (Add to Previous Order)</a>'+
     '<div class="hint">તમારો પાછલો ઓર્ડર હજુ Packed નથી થયો, એટલે એમાં વસ્તુ ઉમેરી શકો છો.</div>'}
   else if(prev&&prev.status==="Packed"&&es.length){
     box.innerHTML='<div class="hint">પાછલો ઓર્ડર Packed થઈ ગયો છે, એમાં હવે ઉમેરી શકાશે નહીં. નવો ઓર્ડર કરો. (Previous order is Packed — please place a new order.)</div>'}
@@ -345,8 +345,8 @@ function orderText(c,items,sub,del,grand,pay,note){var lines=["*Radha Krishna Mo
   lines.push("","Subtotal: "+money(sub),"Delivery: "+(del===0?"FREE":money(del)),
     "*Grand Total: "+money(grand)+"*","Payment: "+pay);
   return lines.join("\n")}
-function placeOrder(addToPrev){var es=cartEntries();if(!es.length){alert("કાર્ટ ખાલી છે (Cart is empty)");return}
-  var c=getCustomer();if(!c)return;
+function placeOrder(addToPrev,link){var es=cartEntries();if(!es.length){alert("કાર્ટ ખાલી છે (Cart is empty)");return false}
+  var c=getCustomer();if(!c)return false;
   var sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del,pay=payMode(),now=new Date();
   var snap=es.map(function(e){return{name:itemName(e.p,e.v),qty:e.qty,total:e.total}});
   var order,note="";
@@ -360,7 +360,9 @@ function placeOrder(addToPrev){var es=cartEntries();if(!es.length){alert("કા
   save("rkm_orders",orders);
   var msg=orderText(c,snap,sub,del,grand,pay,note);
   cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();
-  location.href="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg)}
+  var url="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg);
+  if(link){link.href=url;return true}
+  location.href=url;return false}
 var STATUS_GU={"Received":"મળ્યો (Received)","Confirm":"કન્ફર્મ (Confirm)","Packed":"પેક થયો (Packed)","Out for delivery":"ડિલિવરી પર નીકળ્યો (Out for delivery)","Delivered":"મળી ગયો (Delivered)"};
 function orderHtml(o,admin){var d=new Date(o.date);
   return '<div class="order"><b>'+esc(o.id)+"</b> • "+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+
