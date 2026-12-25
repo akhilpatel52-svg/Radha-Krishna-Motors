@@ -173,6 +173,7 @@ footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line
 
       <h2 style="margin-top:20px">રેટ અને સ્ટોક (Rate &amp; Stock)</h2>
       <div id="adminProducts"></div>
+      <button class="btn white" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
       <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
     </div>
   </section>
@@ -384,6 +385,10 @@ function showTab(t){document.getElementById("shopView").style.display=t==="shop"
   if(t==="orders")renderMyOrders()}
 function openAdmin(){var el=document.getElementById("adminPanel");el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
   if(adminOK)renderAdmin()}
+function clearTestData(){if(!confirm("Test order, cart ane naam saaf karvu chhe? (Clear test orders, cart and saved details?)"))return;
+["rkm_orders","rkm_cart","rkm_customer","rkm_codes"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
+orders=[];cart={};customer=null;codes={};
+render();renderCart();renderMyOrders();alert("Saaf thai gayu ✅ (Cleared)");}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open")}
 function adminLogin(){if(document.getElementById("adminPin").value===ADMIN_PIN){adminOK=true;
     document.getElementById("adminLogin").style.display="none";
