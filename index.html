@@ -341,7 +341,7 @@ function orderText(c,items,sub,del,grand,pay,note){var lines=["*Radha Krishna Mo
   if(locLink)lines.push("Location: "+locLink);
   if(note)lines.push(note);
   lines.push("","Items:");
-  items.forEach(function(e,i){lines.push((i+1)+". "+itemName(e.p,e.v)+" — "+e.qty+" nos — "+money(e.total))});
+  items.forEach(function(e,i){lines.push((i+1)+". "+e.name+" — "+e.qty+" nos — "+money(e.total))});
   lines.push("","Subtotal: "+money(sub),"Delivery: "+(del===0?"FREE":money(del)),
     "*Grand Total: "+money(grand)+"*","Payment: "+pay);
   return lines.join("\n")}
