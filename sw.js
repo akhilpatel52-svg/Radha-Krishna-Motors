@@ -2,7 +2,7 @@
    Navigation (index.html): network-first so updates reach users fast,
    cache fallback when offline.
    Other same-origin GETs: cache-first, refreshed in background. */
-var CACHE = "rkm-v1";
+var CACHE = "rkm-v3";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
