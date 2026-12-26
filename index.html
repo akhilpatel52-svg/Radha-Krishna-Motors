@@ -161,6 +161,12 @@ button.stat{font-family:inherit;color:#111;border:2px solid var(--darkred);width
 #printSheet.open{display:block}
 #printSheet .ps-bar{display:flex;gap:8px;margin-bottom:10px}
 #printSheet .ps-bar .btn{margin-top:0}
+#pinOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;padding:18px}
+#pinOverlay.open{display:flex;align-items:center;justify-content:center}
+.pincard{background:#fff;border:2px solid #57b368;border-radius:16px;padding:18px;width:100%;max-width:380px;color:#000}
+.pincard h2{font-size:19px;margin-bottom:6px}
+.pincard input{text-align:center;font-size:24px;letter-spacing:8px;font-weight:800}
+#pinError{color:#b00020;font-weight:800;font-size:14px;margin-top:8px;min-height:18px}
 #printSheetBody{color:#000;background:#fff}
 #printSheetBody .pr-head{text-align:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px}
 #printSheetBody .pr-head h1{font-size:21px;margin-bottom:4px}
@@ -386,6 +392,17 @@ body>*:not(#printArea){display:none!important}
       <div class="adminsec" id="sec-settings">
         <h2>⚙️ સેટિંગ (Settings)</h2>
         <div class="hint" id="adminWho"></div>
+        <h2 style="margin-top:16px">🔐 Change PIN (બદલાવ માટે PIN)</h2>
+        <div class="hint" id="pinStatus"></div>
+        <div id="pinOldWrap" style="display:none">
+          <label>જૂનો PIN (Old PIN)</label>
+          <input id="pinOld" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+        </div>
+        <label>નવો 4 અંકનો PIN (New 4-digit PIN)</label>
+        <input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+        <button class="btn" id="pinSetBtn" onclick="setAdminPin()">PIN સેટ કરો (Set PIN)</button>
+        <button class="btn white" id="pinRemoveBtn" style="display:none" onclick="removeAdminPin()">PIN કાઢો (Remove PIN)</button>
+        <div class="hint">PIN ચાલુ હોય તો રેટ, સ્ટોક, નવું પ્રોડક્ટ, નોટિસ/બેનર અને ગ્રાહક કન્ફર્મ/બ્લોક/રિમૂવ પહેલાં PIN માંગશે. ઓર્ડર સ્ટેટસ પર PIN નથી.<br>(With PIN on, rate, stock, add product, notice/banner and customer confirm/block/remove ask for PIN first. Order status has no PIN.)</div>
         <button class="btn" id="signOutBtn" onclick="adminSignOut()">લોગઆઉટ (Sign Out)</button>
         <button class="btn white" id="clearBtn" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
         <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
@@ -396,6 +413,16 @@ body>*:not(#printArea){display:none!important}
 <footer id="pageFooter">Radha Krishna Motors • Sanand, Ahmedabad<br>WhatsApp: <a href="https://wa.me/918128146802">+91 81281 46802</a><br>₹3,000 નીચે ડિલિવરી ₹150 • ₹3,000+ ડિલિવરી ₹100 • ₹10,000+ FREE ડિલિવરી</footer>
 <button class="cartbar" id="cartBar" onclick="toggleCart()">🛒 કાર્ટ જુઓ (View Cart) — ₹0</button>
 
+<div id="pinOverlay">
+  <div class="pincard">
+    <h2>🔐 PIN નાખો (Enter PIN)</h2>
+    <div class="hint" id="pinWhat">બદલાવ માટે PIN જોઈએ (PIN needed for this change)</div>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" onkeydown="if(event.key==='Enter')submitAdminPin()">
+    <div id="pinError"></div>
+    <button class="btn" onclick="submitAdminPin()">✅ બદલાવ કરો (Confirm Change)</button>
+    <button class="btn white" onclick="cancelAdminPin()">✕ રદ કરો (Cancel)</button>
+  </div>
+</div>
 <div id="printArea"></div>
 <div id="printSheet">
   <div class="ps-bar">
@@ -1005,7 +1032,68 @@ function openAdmin(){var el=document.getElementById("adminPanel");
   document.getElementById("adminLogin").style.display=adminOK?"none":"block";
   document.getElementById("adminBody").style.display=adminOK?"block":"none";
   if(adminOK){showAdminSection("orders");renderAdmin()}}
-function clearTestData(){["rkm_orders","rkm_cart","rkm_customer","rkm_codes","rkm_approval","rkm_blocked"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
+/* Admin change-PIN: hash only in meta/settings (adminPinHash), never plain.
+   Protects rate/stock/add-product/notice/banner/customer confirm-block-remove
+   (and clear-test-data). Order status intentionally has NO PIN (daily work).
+   Correct PIN unlocks changes for 10 minutes in this session. */
+var adminPinHash=load("rkm_admin_pin_hash",null),pinUnlockUntil=0,pinPending=null;
+function hashPin(pin){pin="rkm-admin-pin:"+String(pin);
+  if(window.crypto&&crypto.subtle&&crypto.subtle.digest&&window.TextEncoder){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(pin)).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf),function(b){
+        return ("0"+b.toString(16)).slice(-2)}).join("")}).catch(function(){return hashPinFallback(pin)})}
+  return Promise.resolve(hashPinFallback(pin))}
+function hashPinFallback(str){var h1=5381,h2=52711,i;
+  for(i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=((h1<<5)+h1+c)>>>0;h2=((h2<<5)+h2+c)>>>0}
+  return "fb:"+h1.toString(16)+h2.toString(16)}
+function pinUnlocked(){return !adminPinHash||Date.now()<pinUnlockUntil}
+function requireAdminPin(what,fn){
+  if(pinUnlocked()){fn();return true}
+  pinPending=fn;
+  document.getElementById("pinWhat").textContent=what+" — બદલાવ માટે PIN જોઈએ (PIN needed for this change)";
+  document.getElementById("pinError").textContent="";
+  document.getElementById("pinInput").value="";
+  document.getElementById("pinOverlay").classList.add("open");
+  setTimeout(function(){try{document.getElementById("pinInput").focus()}catch(e){}},50);
+  return false}
+function submitAdminPin(){var pin=document.getElementById("pinInput").value.trim();
+  hashPin(pin).then(function(h){
+    if(h===adminPinHash){pinUnlockUntil=Date.now()+10*60*1000;
+      document.getElementById("pinOverlay").classList.remove("open");
+      document.getElementById("pinInput").value="";
+      var fn=pinPending;pinPending=null;if(fn)fn()}
+    else{document.getElementById("pinError").textContent="❌ PIN ખોટો છે, બદલાવ થયો નથી (Wrong PIN, change not done)";
+      document.getElementById("pinInput").value=""}})}
+function cancelAdminPin(){pinPending=null;
+  document.getElementById("pinOverlay").classList.remove("open");
+  document.getElementById("pinInput").value="";
+  if(adminOK){renderAdmin();if(currentCustMobile)showCustomer(currentCustMobile)}}
+function updatePinSettingsUI(){var st=document.getElementById("pinStatus");if(!st)return;
+  st.innerHTML=adminPinHash?"🔐 PIN ચાલુ છે (PIN is ON) — બદલાવ પહેલાં PIN માંગશે."
+    :"⚠️ PIN સેટ નથી (PIN not set) — સુરક્ષા માટે નીચે 4 અંકનો PIN સેટ કરો. (Set a 4-digit PIN below for safety.)";
+  document.getElementById("pinOldWrap").style.display=adminPinHash?"block":"none";
+  document.getElementById("pinRemoveBtn").style.display=adminPinHash?"block":"none";
+  document.getElementById("pinSetBtn").textContent=adminPinHash?"PIN બદલો (Change PIN)":"PIN સેટ કરો (Set PIN)"}
+function setAdminPin(){var np=document.getElementById("pinNew").value.trim();
+  if(!/^\d{4}$/.test(np)){btnFeedback("pinSetBtn","4 અંકનો PIN નાખો (Enter 4-digit PIN)","PIN સેટ કરો (Set PIN)");return}
+  var finish=function(){hashPin(np).then(function(h){adminPinHash=h;
+    save("rkm_admin_pin_hash",h);pinUnlockUntil=Date.now()+10*60*1000;saveMeta();
+    document.getElementById("pinNew").value="";document.getElementById("pinOld").value="";
+    updatePinSettingsUI();
+    btnFeedback("pinSetBtn","✅ PIN સેટ થઈ ગયો (PIN set)","PIN બદલો (Change PIN)")})};
+  if(adminPinHash){hashPin(document.getElementById("pinOld").value.trim()).then(function(h){
+    if(h!==adminPinHash){btnFeedback("pinSetBtn","❌ જૂનો PIN ખોટો છે (Wrong old PIN)","PIN બદલો (Change PIN)");return}
+    finish()})}
+  else finish()}
+function removeAdminPin(){if(!adminPinHash)return;
+  hashPin(document.getElementById("pinOld").value.trim()).then(function(h){
+    if(h!==adminPinHash){btnFeedback("pinRemoveBtn","❌ જૂનો PIN ખોટો છે (Wrong old PIN)","PIN કાઢો (Remove PIN)");return}
+    adminPinHash=null;pinUnlockUntil=0;save("rkm_admin_pin_hash",null);saveMeta();
+    document.getElementById("pinOld").value="";document.getElementById("pinNew").value="";
+    updatePinSettingsUI();
+    btnFeedback("pinRemoveBtn","✅ PIN કાઢી નાખ્યો (PIN removed)","PIN કાઢો (Remove PIN)")})}
+function clearTestData(){requireAdminPin("ટેસ્ટ ઓર્ડર સાફ (Clear Test Orders)",doClearTestData)}
+function doClearTestData(){["rkm_orders","rkm_cart","rkm_customer","rkm_codes","rkm_approval","rkm_blocked"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
 localOrders=[];remoteMine=[];refreshOrders();cart={};customer=null;codes={};removeArm={};currentCustMobile="";customerSyncMobile="";customerApproved=null;approvalMobile="";setBlockedUI(false);updateApprovalUI();
 render();renderCart();renderMyOrders();renderAdmin();updateLoginButton();refreshProfileIfOpen();
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
@@ -1033,7 +1121,7 @@ function adminLogin(){var email=document.getElementById("adminEmail").value.trim
     if(!metaExists)saveMeta();
   }).catch(function(){
     btnFeedback("loginBtn","Email કે password ખોટો છે (Wrong email or password)","લોગિન કરો (Login)")})}
-function adminSignOut(){adminOK=false;remoteAll=null;remoteCustomers=[];
+function adminSignOut(){adminOK=false;pinUnlockUntil=0;pinPending=null;remoteAll=null;remoteCustomers=[];
   if(unsubAdminOrders){unsubAdminOrders();unsubAdminOrders=null}
   if(unsubAdminCust){unsubAdminCust();unsubAdminCust=null}
   refreshOrders();
@@ -1144,6 +1232,7 @@ function renderCustomers(){var list=knownCustomers(),el=document.getElementById(
       '<div class="hint">કોડ તે જ નંબર માટે સાચવેલો છે. ફરી કન્ફર્મ કરો તો જૂનો જ કોડ પાછો મળશે.<br>(Code stays reserved for that number. Confirm again to restore the same code.)</div>'+
       removed.map(custRowHtml).join(""):"")}
 function renderAdmin(){if(!adminOK)return;
+  updatePinSettingsUI();
   var who=document.getElementById("adminWho");
   if(who)who.innerHTML="Admin login: <b>"+esc(fbAuth&&fbAuth.currentUser?fbAuth.currentUser.email:"")+"</b>";
   var today=new Date();today.setHours(0,0,0,0);
@@ -1168,25 +1257,30 @@ function renderAdmin(){if(!adminOK)return;
       '<input type="number" value="'+rateOf(p,v)+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
       '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(isOOS(p,v)?"checked":"")+
       ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>"}).join("")}).join("");renderCustomers()}
-function setRate(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].rate=Number(val);
+function setRate(id,label,val){requireAdminPin("રેટ બદલાવ (Rate Change)",function(){doSetRate(id,label,val)})}
+function doSetRate(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].rate=Number(val);
   save("rkm_overrides",overrides);render();renderCart();saveMeta()}
-function setOOS(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].oos=!!val;
+function setOOS(id,label,val){requireAdminPin("સ્ટોક બદલાવ (Stock Change)",function(){doSetOOS(id,label,val)})}
+function doSetOOS(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].oos=!!val;
   save("rkm_overrides",overrides);render();saveMeta()}
 function setStatus(id,status){orders.forEach(function(o){if(o.id===id)o.status=status});
   localOrders.forEach(function(o){if(o.id===id)o.status=status});
   if(fbDb)fbDb.collection("orders").doc(id).update({status:status}).catch(function(){});
   save("rkm_orders",localOrders);renderAdmin();renderMyOrders();renderCart();
   if(currentCustMobile)showCustomer(currentCustMobile)}
-function saveNotice(){save("rkm_notice",document.getElementById("noticeText").value.trim());renderBanners();saveMeta();
+function saveNotice(){requireAdminPin("નોટિસ સેવ (Save Notice)",doSaveNotice)}
+function doSaveNotice(){save("rkm_notice",document.getElementById("noticeText").value.trim());renderBanners();saveMeta();
   btnFeedback("noticeBtn","✅ નોટિસ સેવ થઈ (Notice saved)","નોટિસ સેવ કરો (Save Notice)")}
-function saveBanners(){var lines=document.getElementById("bannerText").value.split("\n").map(function(s){return s.trim()}).filter(Boolean);
+function saveBanners(){requireAdminPin("બેનર સેવ (Save Banners)",doSaveBanners)}
+function doSaveBanners(){var lines=document.getElementById("bannerText").value.split("\n").map(function(s){return s.trim()}).filter(Boolean);
   if(lines.length)save("rkm_banners",lines);renderBanners();saveMeta();
   btnFeedback("bannerBtn","✅ બેનર સેવ થયા (Banners saved)","બેનર સેવ કરો (Save Banners)")}
 function finishAddProduct(prod){added.push(prod);save("rkm_added",added);
   render();renderAdmin();saveMeta();
   var pf=document.getElementById("npPhoto");if(pf)pf.value="";
   btnFeedback("addBtn","✅ પ્રોડક્ટ ઉમેરાઈ ગયું (Product added)","પ્રોડક્ટ ઉમેરો (Add)")}
-function addProduct(){var name=document.getElementById("npName").value.trim(),
+function addProduct(){requireAdminPin("નવું પ્રોડક્ટ (Add Product)",doAddProduct)}
+function doAddProduct(){var name=document.getElementById("npName").value.trim(),
     cat=document.getElementById("npCat").value.trim(),
     rate=Number(document.getElementById("npRate").value),min=Math.max(1,Number(document.getElementById("npMin").value)||1);
   if(!name||!cat||!(rate>0)){btnFeedback("addBtn","નામ, કેટેગરી અને રેટ ભરો (Fill name, category and rate)","પ્રોડક્ટ ઉમેરો (Add)");return}
@@ -1290,6 +1384,7 @@ function applyMeta(d){if(!d)return;metaExists=true;
   if(d.rates)Object.keys(d.rates).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].rate=Number(d.rates[k])});
   if(d.stock)Object.keys(d.stock).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].oos=!!d.stock[k]});
   save("rkm_overrides",overrides);
+  adminPinHash=d.adminPinHash||null;save("rkm_admin_pin_hash",adminPinHash);updatePinSettingsUI();
   if(typeof d.notice==="string")save("rkm_notice",d.notice);
   if(d.banners&&d.banners.length)save("rkm_banners",d.banners);
   if(d.products&&d.products.length){var seen={};
@@ -1303,6 +1398,7 @@ function saveMeta(){if(!fbDb||!adminOK)return;
     if(o.rate!=null)rates[k]=Number(o.rate);stock[k]=!!o.oos});
   fbDb.collection("meta").doc("settings").set({rates:rates,stock:stock,
     notice:load("rkm_notice",""),banners:load("rkm_banners",DEFAULT_BANNERS),
+    adminPinHash:adminPinHash||null,
     products:added}).then(function(){metaExists=true}).catch(function(){})}
 function startMyOrders(mobile){if(!fbDb)return;
   if(unsubMine){unsubMine();unsubMine=null}
@@ -1318,7 +1414,8 @@ function startAdminListeners(){if(!fbDb||!adminOK)return;
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
   },function(){})}
-function confirmCustomer(mobile){var list=knownCustomers(),c=null,i;
+function confirmCustomer(mobile){requireAdminPin("ગ્રાહક કન્ફર્મ (Confirm Customer)",function(){doConfirmCustomer(mobile)})}
+function doConfirmCustomer(mobile){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
@@ -1328,7 +1425,8 @@ function confirmCustomer(mobile){var list=knownCustomers(),c=null,i;
     code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",approved:true,removed:false,
     updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
   renderCustomers();if(currentCustMobile)showCustomer(mobile)}
-function toggleBlock(mobile){var list=knownCustomers(),c=null,i;
+function toggleBlock(mobile){requireAdminPin("ગ્રાહક બ્લોક/ખોલો (Block/Unblock)",function(){doToggleBlock(mobile)})}
+function doToggleBlock(mobile){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
   if(!c)return;var nb=!c.blocked;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
@@ -1347,6 +1445,9 @@ function removeCustomer(mobile,btn){mobile=String(mobile);
         if(btn&&btn.isConnected!==false)btn.textContent=old},4000)}
     return}
   delete removeCustArm[mobile];
+  requireAdminPin("ગ્રાહક રિમૂવ (Remove Customer)",function(){doRemoveCustomer(mobile)});
+  return}
+function doRemoveCustomer(mobile){
   var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===mobile)c=list[i];
   if(!c)return;
