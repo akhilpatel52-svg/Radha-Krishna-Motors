@@ -22,6 +22,12 @@ header h1{font-size:23px;line-height:1.15}
 header p{font-size:13px;opacity:.95}
 .headrow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .adminbtn{background:#fff;color:#111;border:0;border-radius:20px;padding:7px 12px;font-weight:800;font-family:inherit}
+.headbtns{display:flex;flex-direction:column;gap:6px;align-items:stretch;flex:none}
+.loginbtn{background:#fff;color:#111;border:0;border-radius:20px;padding:7px 12px;font-weight:800;font-family:inherit;white-space:nowrap}
+.profileline{font-size:15px;font-weight:700;line-height:1.55;padding:5px 0;border-bottom:1px dashed var(--line);color:#000}
+.profileline b{font-weight:800}
+.profilestatus{border-radius:12px;text-align:center;font-weight:800;padding:11px;margin-top:12px;background:#e8f7e9;border:1.5px solid #57b368;color:#000}
+.profilestatus.blocked{background:#fdecea;border-color:#b00020;color:#b00020}
 .wrap{max-width:980px;margin:auto;padding:12px}
 .banners{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
 .banners::-webkit-scrollbar{display:none}
@@ -202,7 +208,10 @@ body>*:not(#printArea){display:none!important}
 <header>
   <div class="headrow">
     <div><h1 id="shopTitle" onclick="titleTap()">Radha Krishna Motors</h1><p>ટુ-વ્હીલર ઓટો પાર્ટ્સ • Two-Wheeler Auto Parts • Sanand, Ahmedabad</p></div>
-    <button class="adminbtn" id="adminBtn" onclick="openAdmin()" style="display:none">Admin</button>
+    <div class="headbtns">
+      <button class="loginbtn" id="custLoginBtn" onclick="openProfile()">👤 લોગિન (Login)</button>
+      <button class="adminbtn" id="adminBtn" onclick="openAdmin()" style="display:none">Admin</button>
+    </div>
   </div>
 </header>
 <div class="custoverlay" id="custOverlay">
@@ -215,6 +224,11 @@ body>*:not(#printArea){display:none!important}
     <label>ગેરેજનું સરનામું (Garage Address)</label><textarea id="dAddress" rows="2" placeholder="ગેરેજનું પૂરું સરનામું"></textarea>
     <div class="custerr" id="dError">કૃપા કરીને નામ, ગેરેજ, 10 અંકનો મોબાઈલ અને સરનામું બરાબર ભરો.<br>(Please fill name, garage, 10-digit mobile and address.)</div>
     <button class="btn" onclick="saveDetailsFirst()">સેવ કરો (Save &amp; Continue)</button>
+  </div>
+</div>
+<div class="custoverlay" id="profileOverlay">
+  <div class="custbox">
+    <div id="profileBody"></div>
   </div>
 </div>
 <div class="wrap">
@@ -614,7 +628,8 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
     box.innerHTML='<div class="hint">પાછલો ઓર્ડર Packed થઈ ગયો છે, એમાં હવે ઉમેરી શકાશે નહીં. નવો ઓર્ડર કરો. (Previous order is Packed — please place a new order.)</div>'}
   else box.innerHTML="";
   renderCustomer();renderCartBar()}
-function renderCustomer(){var saved=document.getElementById("custSaved"),form=document.getElementById("custForm");
+function renderCustomer(){updateLoginButton();
+  var saved=document.getElementById("custSaved"),form=document.getElementById("custForm");
   if(customer&&customer.mobile){saved.style.display="block";form.style.display="none";
     saved.innerHTML="👤 <b>"+esc(customer.name)+"</b> • "+esc(customer.garage)+"<br>📱 "+esc(customer.mobile)+" • કોડ (Code): <b>"+esc(customer.code||"")+"</b><br>"+esc(customer.address)}
   else{saved.style.display="none";form.style.display="block"}}
@@ -634,8 +649,61 @@ function saveDetailsFirst(){var c={name:document.getElementById("dName").value.t
     mobile:document.getElementById("dMobile").value.trim(),
     address:document.getElementById("dAddress").value.trim()};
   if(!validCust(c)){document.getElementById("dError").style.display="block";return false}
-  saveCustomer(c);closeDetailsForm();renderCustomer();renderCart();return true}
+  saveCustomer(c);closeDetailsForm();renderCustomer();renderCart();refreshProfileIfOpen();return true}
 function toggleEditCust(){openDetailsForm()}
+var profileEditing=false;
+function updateLoginButton(){var b=document.getElementById("custLoginBtn");if(!b)return;
+  b.textContent=(customer&&customer.mobile)?"👤 Profile":"👤 લોગિન (Login)"}
+function profileStatus(){if(customerBlocked)return{key:"blocked",label:"⛔ Blocked"};
+  var approved=false;
+  if(customer&&customer.mobile){var m=String(customer.mobile);
+    if(approvalMobile===m&&customerApproved===true)approved=true;
+    else if(approvalCache(m)===true)approved=true}
+  return approved?{key:"approved",label:"✅ Confirmed"}:{key:"pending",label:"⏳ Wait for Approval"}}
+function tellShopLink(c){c=c||customer||{};
+  var text="Namaste, hu "+(c.name||"")+", "+(c.garage||"")+", Code "+(c.code||"")+
+    ". Mane website par confirm karo jethi rate ane order khule.";
+  return "https://wa.me/918128146802?text="+encodeURIComponent(text)}
+function profileFormHtml(c){c=c||{};
+  return '<h2>'+(customer&&customer.mobile?"વિગત બદલો (Edit Details)":"લોગિન (Login)")+'</h2>'+
+  '<div class="hint">તમારી વિગત ભરો — દુકાન કન્ફર્મ કરે પછી રેટ અને ઓર્ડર ખુલશે.<br>(Fill your details — rates and ordering open after the shop confirms.)</div>'+
+  '<label>નામ (Person Name)</label><input id="pName" placeholder="તમારું નામ" value="'+esc(c.name||"")+'">'+
+  '<label>ગેરેજનું નામ (Garage Name)</label><input id="pGarage" placeholder="ગેરેજનું નામ" value="'+esc(c.garage||"")+'">'+
+  '<label>મોબાઈલ નંબર (Mobile Number)</label><input id="pMobile" inputmode="numeric" maxlength="10" placeholder="10 અંકનો નંબર" value="'+esc(c.mobile||"")+'">'+
+  '<label>ગેરેજનું સરનામું (Garage Address)</label><textarea id="pAddress" rows="2" placeholder="ગેરેજનું પૂરું સરનામું">'+esc(c.address||"")+'</textarea>'+
+  '<div class="custerr" id="pError">કૃપા કરીને નામ, ગેરેજ, 10 અંકનો મોબાઈલ અને સરનામું બરાબર ભરો.<br>(Please fill name, garage, 10-digit mobile and address.)</div>'+
+  '<button class="btn" onclick="saveProfileDetails()">સેવ કરો (Save)</button>'+
+  '<button class="btn white" onclick="closeProfile()">✕ બંધ કરો (Close)</button>'}
+function renderProfile(){var body=document.getElementById("profileBody");if(!body)return;
+  updateLoginButton();
+  if(!customer||!customer.mobile||profileEditing){body.innerHTML=profileFormHtml(customer||{});return}
+  var st=profileStatus();
+  body.innerHTML='<h2>👤 તમારી પ્રોફાઇલ (Your Profile)</h2>'+
+  '<div class="profileline">Code: <b>'+esc(customer.code||"")+'</b></div>'+
+  '<div class="profileline">Name: <b>'+esc(customer.name||"")+'</b></div>'+
+  '<div class="profileline">Garage Name: <b>'+esc(customer.garage||"")+'</b></div>'+
+  '<div class="profileline">Number: <b>'+esc(customer.mobile||"")+'</b></div>'+
+  '<div class="profileline">Address: <b>'+esc(customer.address||"")+'</b></div>'+
+  '<div class="profilestatus'+(st.key==="blocked"?" blocked":"")+'">'+st.label+'</div>'+
+  (st.key==="pending"?'<a class="btn green" href="'+tellShopLink(customer)+'" target="_blank" rel="noopener">📲 દુકાનને જણાવો (Tell Shop on WhatsApp)</a>':"")+
+  '<button class="btn white" onclick="editProfile()">✏️ વિગત બદલો (Edit Details)</button>'+
+  '<button class="btn white" onclick="closeProfile()">✕ બંધ કરો (Close)</button>'}
+function openProfile(){profileEditing=false;renderProfile();
+  document.getElementById("profileOverlay").style.display="flex";
+  if(document.body)document.body.style.overflow="hidden"}
+function closeProfile(){profileEditing=false;
+  document.getElementById("profileOverlay").style.display="none";
+  if(document.body)document.body.style.overflow=""}
+function editProfile(){profileEditing=true;renderProfile()}
+function saveProfileDetails(){var c={name:document.getElementById("pName").value.trim(),
+    garage:document.getElementById("pGarage").value.trim(),
+    mobile:document.getElementById("pMobile").value.trim(),
+    address:document.getElementById("pAddress").value.trim()};
+  if(!validCust(c)){document.getElementById("pError").style.display="block";return false}
+  saveCustomer(c);profileEditing=false;renderProfile();renderCustomer();renderCart();return true}
+function refreshProfileIfOpen(){var o=document.getElementById("profileOverlay");
+  if(o&&o.style.display==="flex"&&!profileEditing)renderProfile();updateLoginButton()}
+
 function getCustomer(){var formVisible=document.getElementById("custForm").style.display!=="none";
   if(customer&&customer.mobile&&!formVisible)return customer;
   var c={name:document.getElementById("cName").value.trim(),garage:document.getElementById("cGarage").value.trim(),
@@ -888,7 +956,7 @@ function openAdmin(){var el=document.getElementById("adminPanel");
   if(adminOK){showAdminSection("orders");renderAdmin()}}
 function clearTestData(){["rkm_orders","rkm_cart","rkm_customer","rkm_codes","rkm_approval","rkm_blocked"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
 localOrders=[];remoteMine=[];refreshOrders();cart={};customer=null;codes={};removeArm={};currentCustMobile="";customerSyncMobile="";customerApproved=null;approvalMobile="";setBlockedUI(false);updateApprovalUI();
-render();renderCart();renderMyOrders();renderAdmin();
+render();renderCart();renderMyOrders();renderAdmin();updateLoginButton();refreshProfileIfOpen();
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
 btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open");
@@ -1147,7 +1215,7 @@ function updateApprovalUI(){var box=document.getElementById("approvalBox");if(!b
   if(isApprovalGated()&&customer&&customer.mobile&&!customerBlocked){
     box.innerHTML="<b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)"+
       '<div class="approvalactions"><a class="btn white" href="tel:+918128146802">📞 કૉલ કરો (Call) 81281 46802</a>'+
-      '<a class="btn green" href="https://wa.me/918128146802">WhatsApp કરો</a></div>';
+      '<a class="btn green" href="'+tellShopLink(customer)+'" target="_blank" rel="noopener">📲 દુકાનને જણાવો (Tell Shop on WhatsApp)</a></div>';
     box.style.display="block"}
   else{box.style.display="none";box.innerHTML=""}}
 function resetApprovalFor(mobile){approvalMobile=String(mobile||"");
@@ -1158,7 +1226,7 @@ function setCustomerApproval(mobile,approved){mobile=String(mobile);
   if(customer&&String(customer.mobile)!==mobile)return;
   customerApproved=approved===true;approvalMobile=mobile;
   save("rkm_approval",{mobile:mobile,approved:customerApproved});
-  updateApprovalUI();render();renderCart()}
+  updateApprovalUI();render();renderCart();refreshProfileIfOpen()}
 function markFbUnavailable(){fbUnavailable=true;updateApprovalUI();render();renderCart()}
 function setBlockedUI(b){customerBlocked=!!b;
   if(customer&&customer.mobile)save("rkm_blocked",{mobile:String(customer.mobile),blocked:customerBlocked});
@@ -1166,7 +1234,7 @@ function setBlockedUI(b){customerBlocked=!!b;
   if(box){if(customerBlocked){box.innerHTML="🙏 માફ કરશો, તમારું એકાઉન્ટ અત્યારે બંધ છે. ઓર્ડર માટે દુકાન પર ફોન કરો: <b>81281 46802</b>.<br>(Sorry, your account is currently blocked. Please call the shop to order: 81281 46802.)";
     box.style.display=adminIsOpen()?"none":"block"}
   else{box.style.display="none";box.innerHTML=""}}
-  updateApprovalUI();render();renderCart()}
+  updateApprovalUI();render();renderCart();refreshProfileIfOpen()}
 function applyMeta(d){if(!d)return;metaExists=true;
   if(d.rates)Object.keys(d.rates).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].rate=Number(d.rates[k])});
   if(d.stock)Object.keys(d.stock).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].oos=!!d.stock[k]});
@@ -1239,44 +1307,60 @@ function removeCustomer(mobile,btn){mobile=String(mobile);
     removed:true,approved:false,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
   if(customer&&String(customer.mobile)===mobile)setCustomerApproval(mobile,false);
   renderCustomers();showCustomer(mobile)}
+var customerRepairing={};
+function applyCustomerCode(mobile,code){if(!code)return;
+  codes[mobile]=code;save("rkm_codes",codes);
+  if(customer&&String(customer.mobile)===mobile&&customer.code!==code){
+    customer.code=code;save("rkm_customer",customer)}
+  renderCustomer();refreshProfileIfOpen()}
+/* Auto-repair: saved details but customers/{mobile} missing (e.g. test-data
+   wipe) -> recreate pending doc with a fresh counter code, atomically, so
+   the owner sees the customer in Admin pending. Existing doc never
+   overwritten (approved/blocked/removed/code preserved). */
+function ensureCustomerDoc(c){if(!fbDb||!c||!c.mobile)return;
+  var mobile=String(c.mobile);
+  if(customerRepairing[mobile])return;
+  customerRepairing[mobile]=true;
+  var ref=fbDb.collection("customers").doc(mobile);
+  var counterRef=fbDb.collection("counters").doc("customerCode");
+  fbDb.runTransaction(function(tx){return tx.get(ref).then(function(doc){
+    if(doc.exists)return{exists:true,data:doc.data()||{}};
+    return tx.get(counterRef).then(function(snap){
+      var n=((snap.exists&&snap.data().value)||0)+1;
+      var code=("000"+n).slice(-4);if(n>9999)code=String(n);
+      tx.set(counterRef,{value:n},{merge:true});
+      tx.set(ref,{mobile:mobile,code:code,name:c.name,garage:c.garage,address:c.address,
+        blocked:false,approved:false,removed:false,updatedAt:new Date().toISOString()});
+      return{created:true,code:code}})})})
+  .then(function(res){delete customerRepairing[mobile];
+    if(res&&res.exists){var d=res.data||{};
+      applyCustomerCode(mobile,d.code||codes[mobile]);
+      setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true&&!d.removed);
+      ref.set({mobile:mobile,code:d.code||codes[mobile]||"",name:c.name,garage:c.garage,
+        address:c.address,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
+      return}
+    if(res&&res.created){applyCustomerCode(mobile,res.code);
+      setBlockedUI(false);setCustomerApproval(mobile,false)}})
+  .catch(function(){delete customerRepairing[mobile];markFbUnavailable()})}
 function afterCustomerAuth(c){var mobile=String(c.mobile);
   startMyOrders(mobile);
   if(unsubCustDoc){unsubCustDoc();unsubCustDoc=null}
   var ref=fbDb.collection("customers").doc(mobile);
   unsubCustDoc=ref.onSnapshot(function(doc){
-    if(!doc.exists){setBlockedUI(false);setCustomerApproval(mobile,false)}
-    if(doc.exists){var d=doc.data()||{};setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true&&!d.removed);
-      if(d.code&&customer&&String(customer.mobile)===mobile&&customer.code!==d.code){
-        customer.code=d.code;codes[mobile]=d.code;save("rkm_codes",codes);
-        save("rkm_customer",customer);renderCustomer()}}
+    if(!doc.exists){setBlockedUI(false);setCustomerApproval(mobile,false);
+      ensureCustomerDoc(c);return}
+    var d=doc.data()||{};setBlockedUI(!!d.blocked);
+    setCustomerApproval(mobile,d.approved===true&&!d.removed);
+    applyCustomerCode(mobile,d.code);
   },function(){markFbUnavailable()});
-  ref.get().then(function(doc){
-    if(doc.exists){var d=doc.data()||{};
-      if(d.code){codes[mobile]=d.code;save("rkm_codes",codes);
-        if(customer&&String(customer.mobile)===mobile){customer.code=d.code;save("rkm_customer",customer);renderCustomer()}}
-      setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true&&!d.removed);
-      ref.set({mobile:mobile,code:d.code||codes[mobile]||"",name:c.name,garage:c.garage,
-        address:c.address,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
-      return}
-    var counterRef=fbDb.collection("counters").doc("customerCode");
-    return fbDb.runTransaction(function(tx){return tx.get(counterRef).then(function(snap){
-      var n=((snap.exists&&snap.data().value)||0)+1;
-      tx.set(counterRef,{value:n},{merge:true});return n})}).then(function(n){
-      var code=("000"+n).slice(-4);if(n>9999)code=String(n);
-      codes[mobile]=code;save("rkm_codes",codes);
-      if(customer&&String(customer.mobile)===mobile){customer.code=code;save("rkm_customer",customer);renderCustomer()}
-      setCustomerApproval(mobile,false);
-      return ref.set({mobile:mobile,code:code,name:c.name,garage:c.garage,address:c.address,
-        blocked:false,approved:false,updatedAt:new Date().toISOString()},{merge:true});
-    });
-  }).catch(function(){markFbUnavailable()})}
+  ensureCustomerDoc(c)}
 function syncCustomer(c){if(!c||!c.mobile)return;
   if(!fbAuth||!fbDb){markFbUnavailable();return}
   if(adminOK)return;
   var cur=fbAuth.currentUser;
   if(cur&&isAdminEmail(cur.email))return;
   var mobile=String(c.mobile),email=mobile+"@rkm.customer",pass="rkm-"+mobile;
-  if(customerSyncMobile===mobile&&cur&&String(cur.email||"").toLowerCase()===email)return;
+  if(customerSyncMobile===mobile&&cur&&String(cur.email||"").toLowerCase()===email){ensureCustomerDoc(c);return;}
   customerSyncMobile=mobile;
   fbAuth.signInWithEmailAndPassword(email,pass)
     .then(function(){afterCustomerAuth(c)})
@@ -1300,7 +1384,7 @@ function initFirebase(){if(typeof firebase==="undefined"){markFbUnavailable();re
   });
   if(customer&&customer.mobile)syncCustomer(customer)}
 
-updateAdminVisibility();
+updateAdminVisibility();updateLoginButton();
 refreshOrders();renderBanners();setBlockedUI(customerBlocked);updateApprovalUI();render();renderCart();renderMyOrders();
 initFirebase();
 if(!customer||!customer.mobile)openDetailsForm();
