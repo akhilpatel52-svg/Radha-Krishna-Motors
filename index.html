@@ -103,6 +103,25 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .extrabox .ph a{color:#000;font-weight:800;text-decoration:underline}
 .extrabox .wabtn{display:block;background:#1da851;color:#fff;border:2px solid #fff;border-radius:13px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;margin-top:12px}
 .order{border:1px solid var(--line);border-radius:13px;padding:11px;margin:9px 0;font-size:14px}
+.bill{border:2px solid #57b368;border-radius:16px;padding:16px;margin:12px 0;background:#fff;color:#000;font-weight:700;box-shadow:0 1px 5px rgba(0,0,0,.06)}
+.bill-head{text-align:center;border-bottom:2px dashed #57b368;padding-bottom:10px}
+.bill-shop{font-size:20px;font-weight:800;line-height:1.25}
+.bill-sub{font-size:12px;font-weight:700;line-height:1.45}
+.bill-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:800;padding:10px 0 2px}
+.bill-garage{font-size:13px;font-weight:800;padding-bottom:8px;line-height:1.5}
+.bill-customer{font-size:12px;font-weight:700;line-height:1.5}
+.bill-no{background:#8fd694;border:2px solid #57b368;border-radius:12px;text-align:center;font-size:18px;font-weight:800;padding:9px 8px;margin:4px 0 8px;color:#000}
+.bill-status{background:#8fd694;border-radius:10px;text-align:center;font-weight:800;padding:8px;font-size:14px;color:#000}
+.bill-steps{font-size:12px;font-weight:800;text-align:center;padding:8px 0;line-height:1.6;color:#000}
+.bill-items{border-top:1px solid #ccc}
+.bill-item{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dotted #bbb;font-size:14px;font-weight:800;color:#000}
+.bill-item small{display:block;font-size:12px;font-weight:700;line-height:1.45}
+.bill-amount{white-space:nowrap;font-weight:800;color:#000}
+.bill-line{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px;font-weight:800;color:#000}
+.bill-total{display:flex;justify-content:space-between;gap:12px;padding:8px 0 2px;border-top:2px dashed #57b368;font-size:18px;font-weight:800;color:#000}
+.bill-foot{text-align:center;font-size:12px;font-weight:800;padding-top:10px;line-height:1.6;color:#000}
+.bill-foot a{color:#000}
+.bill-admin{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
 .status{display:inline-block;background:var(--red);color:#111;border-radius:14px;padding:3px 10px;font-size:12px;font-weight:800}
 .stbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .stbtn{background:#fff;color:#000;border:2px solid #57b368;border-radius:13px;padding:14px 6px;font-size:15px;font-weight:800;font-family:inherit}
@@ -632,8 +651,84 @@ function getLocation(){var h=document.getElementById("locHint");
     h.innerHTML='✅ લોકેશન મળી ગયું (Location received): <a href="'+locLink+'" target="_blank">Google Map</a>'},
   function(){locLink="";h.textContent="લોકેશનની પરવાનગી ન મળી. ઓર્ડર લોકેશન વગર પણ થશે, સરનામું લખેલું છે. (Location permission denied — order will go with your written address.)"},
   {timeout:10000})}
-function orderText(c,items,sub,del,grand,pay,note){var lines=["*Radha Krishna Motors — New Order*",
-  "Customer Code: "+(c.code||""),"Name: "+c.name,"Garage: "+c.garage,"Mobile: "+c.mobile,"Address: "+c.address];
+
+/* Bill number: shop-wide daily sequence, displayed as Bill No - 01.
+   New orders allocate it from counters/today-YYYY-MM-DD so it resets daily;
+   older orders fall back to their position among that day's loaded orders. */
+var placingOrder=false;
+function padBillNo(n){n=Number(n);return n<10?"0"+n:String(n)}
+function billNoLabel(n){return "બિલ નં. (Bill No) - "+padBillNo(n)}
+function orderDayKey(date){var d=new Date(date);return isNaN(d.getTime())?"":dateStrOf(d)}
+function computedTodayNo(o){if(!o||!o.id)return null;
+  var key=orderDayKey(o.date);if(!key)return null;
+  var same=orders.filter(function(x){return x&&orderDayKey(x.date)===key})
+    .sort(function(a,b){var t=new Date(a.date)-new Date(b.date);
+      return t||String(a.id).localeCompare(String(b.id))});
+  for(var i=0;i<same.length;i++)if(same[i].id===o.id)return i+1;
+  return null}
+function todayNoOf(o){if(!o)return null;
+  var stored=Number(o.todayNo);
+  if(stored>0)return stored;
+  if(o.todayNoPending&&Date.now()-new Date(o.date).getTime()<120000)return null;
+  return computedTodayNo(o)}
+function fallbackTodayNo(date){var key=orderDayKey(date);
+  return orders.filter(function(x){return x&&orderDayKey(x.date)===key}).length+1}
+function applyLateTodayNo(order,n){if(!order)return;
+  if(n>0)order.todayNo=n;
+  delete order.todayNoPending;
+  upsertLocal(order);save("rkm_orders",localOrders);refreshOrders();writeOrderRemote(order);
+  renderMyOrders();renderCart();if(adminOK)renderAdmin()}
+function allocateTodayNo(order){
+  if(!fbDb||!fbDb.runTransaction)return Promise.resolve({n:fallbackTodayNo(order.date)});
+  var ds=orderDayKey(order.date),ref;
+  try{ref=fbDb.collection("counters").doc("today-"+ds)}catch(e){
+    return Promise.resolve({n:fallbackTodayNo(order.date)})}
+  var txPromise;
+  try{txPromise=fbDb.runTransaction(function(tx){return tx.get(ref).then(function(snap){
+    var n=((snap.exists&&snap.data().value)||0)+1;
+    tx.set(ref,{value:n,dateStr:ds},{merge:true});return n})})}
+  catch(e){return Promise.resolve({n:fallbackTodayNo(order.date)})}
+  return new Promise(function(resolve){var settled=false;
+    var timer=setTimeout(function(){if(!settled){settled=true;resolve({timeout:true})}},1500);
+    txPromise.then(function(n){
+      if(!settled){settled=true;clearTimeout(timer);resolve({n:n})}
+      else applyLateTodayNo(order,n);
+    },function(){
+      if(!settled){settled=true;clearTimeout(timer);resolve({n:fallbackTodayNo(order.date)})}
+      else applyLateTodayNo(order,null);
+    })})}
+function billItemLines(i){i=i||{};
+  var p=i.id?findP(i.id):null;
+  var name=i.product||(p?p.name:"")||"",brand=i.brand!=null?i.brand:(p?p.brand:""),
+      vehicle=i.vehicle!=null?i.vehicle:(p?p.vehicle:""),cat=i.cat||(p?p.cat:""),
+      label=i.label||"";
+  if(!name&&i.name){var raw=String(i.name),lm=raw.match(/\s*\[([^\]]+)\]\s*$/);
+    if(lm){label=label||lm[1];raw=raw.slice(0,lm.index).trim()}
+    var parts=raw.split(" — ");name=parts[0].trim();
+    if(parts.length>1){var rest=parts.slice(1).join(" — ").trim(),bm=rest.match(/\(([^)]+)\)\s*$/);
+      if(bm){brand=brand||bm[1];rest=rest.slice(0,bm.index).trim()}
+      vehicle=vehicle||rest}
+    else{var bm2=name.match(/\(([^)]+)\)\s*$/);
+      if(bm2){brand=brand||bm2[1];name=name.slice(0,bm2.index).trim()}}}
+  if(!name)name="Item";
+  var top,subParts=[];
+  if(vehicle){top=name+(brand&&name.indexOf(brand)<0?" • "+brand:"");
+    subParts.push(vehicle);if(label)subParts.push(label)}
+  else if(cat&&name.indexOf(cat+" ")===0){top=cat+(brand&&cat.indexOf(brand)<0?" • "+brand:"");
+    subParts.push(name.slice(cat.length+1));if(label)subParts.push(label)}
+  else{top=name+(brand&&name.indexOf(brand)<0?" • "+brand:"");
+    if(label)subParts.push(label);else if(cat&&cat!==name)subParts.push(cat)}
+  var subBase=subParts.filter(Boolean).join(" • ");
+  return{top:top,subBase:subBase,sub:(subBase?subBase+" × ":"× ")+(i.qty||0)}}
+function statusProgress(status){var labels=["મળ્યો","કન્ફર્મ","પેક","ડિલિવરી","મળી ગયો"];
+  var idx={"Order Mila":0,"Received":0,"Confirm":1,"Packed":2,"Out for delivery":3,"Delivered":4}[status];
+  if(idx==null)idx=0;
+  return labels.map(function(label,i){
+    return i<labels.length-1?label+" "+(i<=idx?"●":"○")+"━━":label}).join(" ")}
+function orderText(c,items,sub,del,grand,pay,note,todayNo){var lines=["*Radha Krishna Motors — New Order*"];
+  if(todayNo)lines.push("Bill No - "+padBillNo(todayNo));
+  lines.push(
+  "Customer Code: "+(c.code||""),"Name: "+c.name,"Garage: "+c.garage,"Mobile: "+c.mobile,"Address: "+c.address);
   if(locLink)lines.push("Location: "+locLink);
   if(note)lines.push(note);
   lines.push("","Items:");
@@ -641,7 +736,16 @@ function orderText(c,items,sub,del,grand,pay,note){var lines=["*Radha Krishna Mo
   lines.push("","Subtotal: "+money(sub),"Delivery: "+(del===0?"FREE":money(del)),
     "*Grand Total: "+money(grand)+"*","Payment: "+pay);
   return lines.join("\n")}
-function placeOrder(addToPrev,link){var es=cartEntries();
+function finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,useLink){
+  upsertLocal(order);save("rkm_orders",localOrders);refreshOrders();
+  writeOrderRemote(order);
+  var msg=orderText(c,snap,sub,del,grand,pay,note,todayNoOf(order));
+  cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();showTab("orders");
+  var url="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg);
+  if(link&&useLink){link.href=url;return true}
+  location.href=url;return false}
+function placeOrder(addToPrev,link){if(placingOrder)return false;
+  var es=cartEntries();
   if(customer&&customer.mobile&&customerBlocked){setBlockedUI(true);var bb0=document.getElementById("blockedBox");
     if(bb0&&bb0.scrollIntoView)bb0.scrollIntoView({behavior:"smooth"});return false}
   if(customer&&customer.mobile&&isApprovalGated()){updateApprovalUI();var ab0=document.getElementById("approvalBox");
@@ -653,38 +757,74 @@ function placeOrder(addToPrev,link){var es=cartEntries();
   if(isApprovalGated()){updateApprovalUI();var ab=document.getElementById("approvalBox");
     if(ab&&ab.scrollIntoView)ab.scrollIntoView({behavior:"smooth"});return false}
   var sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del,pay=payMode(),now=new Date();
-  var snap=es.map(function(e){return{id:e.p.id,label:e.v.label,name:itemName(e.p,e.v),qty:e.qty,rate:rateOf(e.p,e.v),total:e.total}});
+  var snap=es.map(function(e){return{id:e.p.id,label:e.v.label,name:itemName(e.p,e.v),
+    product:e.p.name,brand:e.p.brand||"",vehicle:e.p.vehicle||"",cat:e.p.cat||"",
+    qty:e.qty,rate:rateOf(e.p,e.v),total:e.total}});
   var order,note="";
   if(addToPrev&&orders.length){order=orders[orders.length-1];
     order.items=order.items.concat(snap);order.subtotal+=sub;
     order.delivery=deliveryCharge(order.subtotal);order.total=order.subtotal+order.delivery;order.payment=pay;
     note="Added items to order "+order.id+" (updated total "+money(order.total)+")";
-    sub=order.subtotal;del=order.delivery;grand=order.total;snap=order.items}
-  else{order={id:"RKM-"+now.getTime().toString().slice(-6),date:now.toISOString(),customer:c,items:snap,
-    subtotal:sub,delivery:del,total:grand,payment:pay,status:"Order Mila",location:locLink}}
-  upsertLocal(order);save("rkm_orders",localOrders);refreshOrders();
-  writeOrderRemote(order);
-  var msg=orderText(c,snap,sub,del,grand,pay,note);
-  cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();showTab("orders");
-  var url="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg);
-  if(link){link.href=url;return true}
-  location.href=url;return false}
+    sub=order.subtotal;del=order.delivery;grand=order.total;snap=order.items;
+    return finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,true)}
+  order={id:"RKM-"+now.getTime().toString().slice(-6),date:now.toISOString(),customer:c,items:snap,
+    subtotal:sub,delivery:del,total:grand,payment:pay,status:"Order Mila",location:locLink};
+  if(!fbDb){order.todayNo=fallbackTodayNo(order.date);
+    return finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,true)}
+  placingOrder=true;
+  allocateTodayNo(order).then(function(res){
+    if(res&&res.n)order.todayNo=res.n;
+    if(res&&res.timeout)order.todayNoPending=true;
+    placingOrder=false;
+    finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,false);
+  },function(){
+    order.todayNo=fallbackTodayNo(order.date);placingOrder=false;
+    finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,false)});
+  return false}
 var STATUS_GU={"Order Mila":"ઓર્ડર મળ્યો (Order Mila)","Received":"મળ્યો (Received)","Confirm":"કન્ફર્મ (Confirm)","Packed":"પેક થયો (Packed)","Out for delivery":"ડિલિવરી પર નીકળ્યો (Out for delivery)","Delivered":"મળી ગયો (Delivered)"};
-function orderHtml(o,admin){var d=new Date(o.date);
-  return '<div class="order"><b>'+esc(o.id)+"</b> • "+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+
-  ' <span class="status">'+esc(STATUS_GU[o.status]||o.status)+"</span>"+
-  (o.customer?'<div>'+esc(o.customer.name)+" • "+esc(o.customer.garage)+" • "+esc(o.customer.mobile)+" • Code "+esc(o.customer.code||"")+"</div>":"")+
-  o.items.map(function(i){return '<div class="line"><span>'+esc(i.name)+" — "+i.qty+' nos</span><b>'+money(i.total)+"</b></div>"}).join("")+
-  '<div class="line"><span>ડિલિવરી (Delivery)</span><b>'+(o.delivery===0?"FREE":money(o.delivery))+"</b></div>"+
-  '<div class="line total"><span>કુલ (Total) • '+esc(o.payment)+"</span><b>"+money(o.total)+"</b></div>"+
-  '<div class="steps">મળ્યો → કન્ફર્મ → પેક → ડિલિવરી પર → મળી ગયો<br>Received → Confirm → Packed → Out for delivery → Delivered</div>'+
-  (admin?'<label>સ્ટેટસ બદલો (Change Status)</label><div class="stbtns">'+
-    [["Confirm","કન્ફર્મ (Confirm)"],["Packed","પેક (Packed)"],["Out for delivery","ડિલિવરી પર (Out)"],["Delivered","મળી ગયો (Delivered)"]].map(function(s){return '<button class="stbtn'+(s[0]===o.status?" on":"")+'" onclick="setStatus(\''+o.id+'\',\''+s[0]+'\')">'+(s[0]===o.status?"✓ ":"")+s[1]+"</button>"}).join("")+"</div>"+'<button class="btn" onclick="printOneOrder(\''+o.id+'\')">🖨️ પ્રિન્ટ (Print)</button>'+'<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button>':"")+"</div>"}
+function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
+  var hideAmounts=!admin&&isApprovalGated(),no=todayNoOf(o);
+  var subtotal=o.subtotal!=null?Number(o.subtotal):Math.max((Number(o.total)||0)-(Number(o.delivery)||0),0);
+  var statusIcon={"Order Mila":"📦","Received":"📦","Confirm":"✅","Packed":"📦","Out for delivery":"🚚","Delivered":"🎉"}[o.status]||"📦";
+  var items=(o.items||[]).map(function(i){var bl=billItemLines(i);
+    return '<div class="bill-item"><span>'+esc(bl.top)+'<small>'+esc(bl.sub)+'</small></span>'+
+      '<span class="bill-amount">'+(hideAmounts?"—":money(i.total))+"</span></div>"}).join("");
+  var totals=hideAmounts?
+    '<div class="bill-total"><span>કુલ (Total) • '+esc(o.payment||"")+'</span><span>રેટ છુપાયેલ છે</span></div>'
+    :'<div class="bill-line"><span>Subtotal</span><span>'+money(subtotal)+"</span></div>"+
+     '<div class="bill-line"><span>ડિલિવરી (Delivery)</span><span>'+(Number(o.delivery)===0?"FREE":money(o.delivery))+"</span></div>"+
+     '<div class="bill-total"><span>કુલ (Total) • '+esc(o.payment||"")+"</span><span>"+money(o.total)+"</span></div>";
+  var adminControls=admin?'<div class="bill-admin"><label>સ્ટેટસ બદલો (Change Status)</label><div class="stbtns">'+
+    [["Confirm","કન્ફર્મ (Confirm)"],["Packed","પેક (Packed)"],["Out for delivery","ડિલિવરી પર (Out)"],["Delivered","મળી ગયો (Delivered)"]].map(function(st){
+      return '<button class="stbtn'+(st[0]===o.status?" on":"")+'" onclick="setStatus(\''+o.id+'\',\''+st[0]+'\')">'+
+        (st[0]===o.status?"✓ ":"")+st[1]+"</button>"}).join("")+"</div>"+
+    '<button class="btn" onclick="printOneOrder(\''+o.id+'\')">🖨️ પ્રિન્ટ (Print)</button>'+
+    '<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button></div>':"";
+  return '<div class="order bill">'+
+    '<div class="bill-head"><div class="bill-shop">Radha Krishna Motors</div>'+
+    '<div class="bill-sub">Two-Wheeler Auto Parts • Sanand, Ahmedabad</div>'+
+    '<div class="bill-sub">📞 81281 46802</div></div>'+
+    '<div class="bill-meta"><span>Order: '+esc(o.id)+'</span><span>'+
+      d.toLocaleDateString("en-IN")+" • "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"</span></div>"+
+    ((c.garage||c.code)?'<div class="bill-garage">Garage: '+esc(c.garage||"—")+
+      (c.code?" (Code "+esc(c.code)+")":"")+"</div>":"")+
+    ((c.name||c.mobile)?'<div class="bill-customer">'+esc(c.name||"")+
+      (c.name&&c.mobile?" • ":"")+(c.mobile?"📱 "+esc(c.mobile):"")+"</div>":"")+
+    (no?'<div class="bill-no">'+billNoLabel(no)+"</div>":"")+
+    '<div class="bill-status">'+statusIcon+" "+esc(STATUS_GU[o.status]||o.status)+"</div>"+
+    '<div class="bill-steps">'+statusProgress(o.status)+"</div>"+
+    '<div class="bill-items">'+items+"</div>"+totals+
+    (admin?adminControls:
+      '<div class="bill-foot">🙏 આભાર! (Thank you!)<br>બીજા પાર્ટ્સ જોઈએ તો WhatsApp કરો: '+
+      '<a href="https://wa.me/918128146802">81281 46802</a></div>')+
+    "</div>"}
 
-function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{};
-  var rows=(o.items||[]).map(function(i){return '<tr><td>'+esc(i.name)+'</td><td class="pr-num">'+esc(i.qty)+' nos</td><td class="pr-num">'+money(Number(i.total)||0)+'</td></tr>'}).join("");
+function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf(o);
+  var rows=(o.items||[]).map(function(i){var bl=billItemLines(i);
+    return '<tr><td><b>'+esc(bl.top)+'</b>'+(bl.subBase?'<br><small>'+esc(bl.subBase)+'</small>':"")+
+      '</td><td class="pr-num">'+esc(i.qty)+' nos</td><td class="pr-num">'+money(Number(i.total)||0)+'</td></tr>'}).join("");
   return '<div class="pr-order"><h2>ઓર્ડર (Order) '+esc(o.id)+'</h2>'+
-  '<div class="pr-meta">તારીખ (Date): '+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"<br>"+
+  '<div class="pr-meta">'+(no?'<b>'+billNoLabel(no)+'</b><br>':"")+'તારીખ (Date): '+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"<br>"+
   'ગ્રાહક (Customer): <b>'+esc(c.name||"—")+'</b> • કોડ (Code): '+esc(c.code||"—")+"<br>"+
   'ગેરેજ (Garage): '+esc(c.garage||"—")+"<br>"+
   'મોબાઈલ (Mobile): '+esc(c.mobile||"—")+"<br>"+
@@ -948,7 +1088,11 @@ function upsertLocal(order){for(var i=0;i<localOrders.length;i++)
   localOrders.push(order)}
 function refreshOrders(){var map={};
   localOrders.forEach(function(o){if(o&&o.id)map[o.id]=o});
-  (remoteAll!==null?remoteAll:remoteMine).forEach(function(o){if(o&&o.id)map[o.id]=o});
+  (remoteAll!==null?remoteAll:remoteMine).forEach(function(o){if(!o||!o.id)return;
+    var prev=map[o.id];
+    if(prev&&Number(prev.todayNo)>0&&!(Number(o.todayNo)>0))o.todayNo=prev.todayNo;
+    if(prev&&prev.todayNoPending&&!o.todayNoPending&&!(Number(o.todayNo)>0))o.todayNoPending=true;
+    map[o.id]=o});
   orders=Object.keys(map).map(function(k){return map[k]})
     .sort(function(a,b){return new Date(a.date)-new Date(b.date)})}
 function docToOrder(doc){var d=doc.data()||{};
@@ -957,7 +1101,8 @@ function docToOrder(doc){var d=doc.data()||{};
   if(!cust.mobile&&d.mobile)cust.mobile=d.mobile;
   return{id:doc.id,date:date,customer:cust,items:d.items||[],subtotal:Number(d.subtotal)||0,
     delivery:Number(d.delivery)||0,total:Number(d.total)||0,payment:d.payment||"COD",
-    status:d.status||"Order Mila",location:d.location||""}}
+    status:d.status||"Order Mila",location:d.location||"",
+    todayNo:Number(d.todayNo)>0?Number(d.todayNo):null,todayNoPending:!!d.todayNoPending}}
 function dateStrOf(d){var m=("0"+(d.getMonth()+1)).slice(-2),day=("0"+d.getDate()).slice(-2);
   return d.getFullYear()+"-"+m+"-"+day}
 function writeOrderRemote(order){if(!fbDb||!order)return;
@@ -966,7 +1111,8 @@ function writeOrderRemote(order){if(!fbDb||!order)return;
     mobile:String(c.mobile||""),address:c.address||"",location:order.location||"",
     customer:{code:c.code||"",name:c.name||"",garage:c.garage||"",mobile:String(c.mobile||""),address:c.address||""},
     items:order.items,subtotal:order.subtotal,delivery:order.delivery,total:order.total,
-    payment:order.payment,status:order.status,date:order.date,dateStr:dateStrOf(now)};
+    payment:order.payment,status:order.status,date:order.date,dateStr:dateStrOf(now),
+    todayNo:Number(order.todayNo)>0?Number(order.todayNo):null,todayNoPending:!!order.todayNoPending};
   try{payload.createdAt=firebase.firestore.FieldValue.serverTimestamp()}catch(e){}
   fbDb.collection("orders").doc(order.id).set(payload,{merge:true}).catch(function(){})}
 function approvalCache(mobile){var a=load("rkm_approval",null);
