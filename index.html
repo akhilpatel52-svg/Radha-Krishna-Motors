@@ -129,6 +129,10 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .bill-amount{white-space:nowrap;font-weight:800;color:#000}
 .bill-line{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px;font-weight:800;color:#000}
 .bill-total{display:flex;justify-content:space-between;gap:12px;padding:8px 0 2px;border-top:2px dashed #57b368;font-size:18px;font-weight:800;color:#000}
+.bill-note{background:#fff8e1;border:1px solid #e6c65c;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:800;margin-top:8px;text-align:center}
+.qtyedit{margin-top:10px;border:2px solid #8fd694;border-radius:12px;padding:10px}
+.qtyedit .adminitem{grid-template-columns:1fr 90px}
+.qtyedit input{width:100%;padding:10px;border:2px solid #57b368;border-radius:10px;font-size:16px;font-weight:800;text-align:center;font-family:inherit}
 .bill-foot{text-align:center;font-size:12px;font-weight:800;padding-top:10px;line-height:1.6;color:#000}
 .bill-foot a{color:#000}
 .bill-admin{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
@@ -439,10 +443,10 @@ body>*:not(#printArea){display:none!important}
 <div id="printArea"></div>
 <div id="printSheet">
   <div class="ps-bar">
-    <button type="button" class="btn" onclick="printSheetPrint()">🖨️ પ્રિન્ટ કરો (Print)</button>
+    <button type="button" class="btn" id="psPrintBtn" onclick="printSheetPrint()">🖨️ પ્રિન્ટ કરો (Print)</button>
     <button type="button" class="btn white" onclick="closePrintSheet()">✕ બંધ કરો (Close)</button>
   </div>
-  <div class="hint">iPhone પર પ્રિન્ટ ન ખુલે તો: આ પેજ Safari માં ખોલો → Share (⬆️) → Print. (If print does not open on iPhone, open this page in Safari → Share → Print.)</div>
+  <div class="hint" id="psHint">iPhone પર પ્રિન્ટ ન ખુલે તો: આ પેજ Safari માં ખોલો → Share (⬆️) → Print. (If print does not open on iPhone, open this page in Safari → Share → Print.)</div>
   <div id="printSheetBody"></div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -948,7 +952,8 @@ function billItemLines(i){i=i||{};
   else{top=name+(brand&&name.indexOf(brand)<0?" • "+brand:"");
     if(label)subParts.push(label);else if(cat&&cat!==name)subParts.push(cat)}
   var subBase=subParts.filter(Boolean).join(" • ");
-  return{top:top,subBase:subBase,sub:(subBase?subBase+" × ":"× ")+(i.qty||0)}}
+  var q0=Number(i.qty)||0;
+  return{top:top,subBase:subBase,sub:q0<=0?((subBase?subBase+" • ":"")+"❌ સ્ટોકમાં નથી (Out of Stock)"):(subBase?subBase+" × ":"× ")+q0}}
 function statusProgress(status){var labels=["મળ્યો","કન્ફર્મ","પેક","ડિલિવરી","મળી ગયો"];
   var idx={"Order Mila":0,"Received":0,"Confirm":1,"Packed":2,"Out for delivery":3,"Delivered":4}[status];
   if(idx==null)idx=0;
@@ -961,7 +966,7 @@ function orderText(c,items,sub,del,grand,pay,note,todayNo){var lines=["*Radha Kr
   if(locLink)lines.push("Location: "+locLink);
   if(note)lines.push(note);
   lines.push("","Items:");
-  items.forEach(function(e,i){lines.push((i+1)+". "+e.name+" — "+e.qty+" nos — "+money(e.total))});
+  items.forEach(function(e,i){lines.push((Number(e.qty)||0)<=0?(i+1)+". "+e.name+" — ❌ Out of Stock (સ્ટોકમાં નથી, પૈસા નહીં લાગે)":(i+1)+". "+e.name+" — "+e.qty+" nos — "+money(e.total))});
   lines.push("","Subtotal: "+money(sub),"Delivery: "+(del===0?"FREE":money(del)),
     "*Grand Total: "+money(grand)+"*","Payment: "+pay);
   return lines.join("\n")}
@@ -993,7 +998,7 @@ function placeOrder(addToPrev,link){if(placingOrder)return false;
   var sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del,pay=payMode(),now=new Date();
   var snap=es.map(function(e){return{id:e.p.id,label:e.v.label,name:itemName(e.p,e.v),
     product:e.p.name,brand:e.p.brand||"",vehicle:e.p.vehicle||"",cat:e.p.cat||"",
-    qty:e.qty,rate:rateOf(e.p,e.v),total:e.total}});
+    qty:e.qty,rate:rateOf(e.p,e.v),pack:e.p.pack||1,total:e.total}});
   var order,note="";
   if(addToPrev&&orders.length){order=orders[orders.length-1];
     order.items=order.items.concat(snap);order.subtotal+=sub;
@@ -1016,13 +1021,87 @@ function placeOrder(addToPrev,link){if(placingOrder)return false;
     finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,false)});
   return false}
 var STATUS_GU={"Order Mila":"ઓર્ડર મળ્યો (Order Mila)","Received":"મળ્યો (Received)","Confirm":"કન્ફર્મ (Confirm)","Packed":"પેક થયો (Packed)","Out for delivery":"ડિલિવરી પર નીકળ્યો (Out for delivery)","Delivered":"મળી ગયો (Delivered)"};
+
+/* ===== Bill PDF + quantity edit (partial / zero stock) ===== */
+function isConfirmedOrder(o){return ["Confirm","Packed","Out for delivery","Delivered"].indexOf(o&&o.status)>=0}
+function saveBillPdf(id){for(var i=0;i<orders.length;i++)
+  if(orders[i].id===id){doPrint("બિલ (Bill) "+id,[orders[i]]);
+    var h=document.getElementById("psHint");
+    if(h)h.innerHTML="📄 PDF સેવ કરવા: ઉપરનું બટન દબાવો → Print ખુલે પછી PDF પર બે આંગળીથી zoom (pinch) કરો → Share (⬆️) → <b>Save to Files</b>.<br>(To save PDF: tap the button above → in Print, pinch-zoom the PDF preview → Share → Save to Files. If Print does not open here, open this page in Safari → Share → Print.)";
+    var b=document.getElementById("psPrintBtn");
+    if(b)b.textContent="📄 PDF સેવ / પ્રિન્ટ (Save PDF / Print)";
+    return}}
+var qtyEditId=null;
+function itemUnitRate(i){var p=i.id?findP(i.id):null;
+  var pack=Number(i.pack)||(p&&p.pack)||1;
+  if(i.rate!=null)return Number(i.rate)/pack;
+  return (Number(i.qty)||0)>0?(Number(i.total)||0)/Number(i.qty):0}
+function qtyChanges(o){return (o.items||[]).filter(function(i){
+  return i.origQty!=null&&Number(i.origQty)!==Number(i.qty)})}
+function tellCustomerLink(o){var c=o.customer||{},no=todayNoOf(o);
+  var lines=["🙏 Radha Krishna Motors","તમારા ઓર્ડરમાં ફેરફાર (Update in your order)"];
+  if(no)lines.push("Bill No - "+padBillNo(no));
+  lines.push("Order: "+o.id,"");
+  qtyChanges(o).forEach(function(i){var bl=billItemLines(i);
+    lines.push((Number(i.qty)||0)<=0
+      ?"❌ "+bl.top+" — સ્ટોકમાં નથી (Out of Stock), મળશે નહીં, પૈસા નહીં લાગે"
+      :"• "+bl.top+" — "+i.origQty+" ને બદલે "+i.qty+" nos મોકલ્યા (sent "+i.qty+" instead of "+i.origQty+")")});
+  lines.push("","નવું કુલ (New Total): "+money(o.total)+
+    " (Delivery: "+(Number(o.delivery)===0?"FREE":money(o.delivery))+")",
+    "માલ નીકળતા પહેલા જાણ કરી છે. 🙏 (Informed before dispatch.)");
+  return "https://wa.me/91"+String(c.mobile||"").replace(/\D/g,"").slice(-10)+
+    "?text="+encodeURIComponent(lines.join("\n"))}
+function toggleQtyEdit(id){qtyEditId=(qtyEditId===id?null:id);renderAdmin();
+  if(currentCustMobile)showCustomer(currentCustMobile)}
+function qtyEditHtml(o){if(qtyEditId!==o.id)return "";
+  var rows=(o.items||[]).map(function(i,idx){var bl=billItemLines(i);
+    return '<div class="adminitem"><span>'+esc(bl.top)+
+      (bl.subBase?'<br><small>'+esc(bl.subBase)+'</small>':"")+
+      '<br><small>મંગાવેલ (Ordered): '+(i.origQty!=null?i.origQty:i.qty)+' nos • '+money(Math.round(itemUnitRate(i)))+'/nos</small></span>'+
+      '<input type="number" min="0" step="1" id="qty-'+o.id+'-'+idx+'" value="'+(Number(i.qty)||0)+'"></div>'}).join("");
+  return '<div class="qtyedit"><div class="hint">જથ્થો બદલો — ઓછો સ્ટોક હોય તો ઓછો લખો (20 → 10), બિલકુલ ન હોય તો <b>0</b> લખો, બિલમાં Out of Stock દેખાશે અને પૈસા નહીં જોડાય. સેવ પર PIN માંગશે.<br>(Edit qty — less stock, write less; none at all, write 0 for Out of Stock with no charge. PIN asked on save.)</div>'+
+    rows+
+    '<button class="btn" onclick="saveQtyEdit(\''+o.id+'\')">💾 જથ્થો સેવ કરો (Save Qty)</button>'+
+    '<button class="btn white" onclick="toggleQtyEdit(\''+o.id+'\')">✕ રદ કરો (Cancel)</button></div>'}
+function saveQtyEdit(id){var o=null,i;
+  for(i=0;i<orders.length;i++)if(orders[i].id===id)o=orders[i];
+  if(!o)return;
+  var newQtys=[];
+  for(i=0;i<(o.items||[]).length;i++){var el=document.getElementById("qty-"+id+"-"+i);
+    var v=el?Number(el.value):Number(o.items[i].qty);
+    if(!(v>=0)||isNaN(v))v=Number(o.items[i].qty)||0;
+    newQtys.push(Math.round(v))}
+  requireAdminPin("જથ્થો બદલાવ સેવ (Save Qty Changes)",function(){doSaveQtyEdit(id,newQtys)},
+    function(){renderAdmin();if(currentCustMobile)showCustomer(currentCustMobile)})}
+function doSaveQtyEdit(id,newQtys){var base=null,i;
+  for(i=0;i<orders.length;i++)if(orders[i].id===id)base=orders[i];
+  if(!base)return;
+  var items=(base.items||[]).map(function(it,idx){var copy={};
+    Object.keys(it).forEach(function(k){copy[k]=it[k]});
+    if(copy.origQty==null)copy.origQty=Number(it.qty)||0;
+    copy.qty=newQtys[idx]!=null?newQtys[idx]:(Number(it.qty)||0);
+    copy.total=copy.qty<=0?0:Math.round(itemUnitRate(it)*copy.qty);
+    return copy});
+  var sub=items.reduce(function(s2,it){return s2+it.total},0);
+  var del=deliveryCharge(sub),total=sub+del;
+  [orders,localOrders,remoteMine,remoteAll||[]].forEach(function(list){
+    list.forEach(function(o){if(o.id===id){
+      o.items=JSON.parse(JSON.stringify(items));
+      o.subtotal=sub;o.delivery=del;o.total=total;o.qtyEdited=true}})});
+  qtyEditId=null;
+  save("rkm_orders",localOrders);refreshOrders();
+  if(fbDb){var upd={items:items,subtotal:sub,delivery:del,total:total,qtyEdited:true};
+    fbDb.collection("orders").doc(id).update(upd).catch(function(){
+      for(var j=0;j<orders.length;j++)if(orders[j].id===id)writeOrderRemote(orders[j])})}
+  renderAdmin();renderMyOrders();renderCart();
+  if(currentCustMobile)showCustomer(currentCustMobile)}
 function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
   var hideAmounts=!admin&&isApprovalGated(),no=todayNoOf(o);
   var subtotal=o.subtotal!=null?Number(o.subtotal):Math.max((Number(o.total)||0)-(Number(o.delivery)||0),0);
   var statusIcon={"Order Mila":"📦","Received":"📦","Confirm":"✅","Packed":"📦","Out for delivery":"🚚","Delivered":"🎉"}[o.status]||"📦";
   var items=(o.items||[]).map(function(i){var bl=billItemLines(i);
     return '<div class="bill-item"><span>'+esc(bl.top)+'<small>'+esc(bl.sub)+'</small></span>'+
-      '<span class="bill-amount">'+(hideAmounts?"—":money(i.total))+"</span></div>"}).join("");
+      '<span class="bill-amount">'+(hideAmounts?"—":(Number(i.qty)||0)<=0?money(0):money(i.total))+"</span></div>"}).join("");
   var totals=hideAmounts?
     '<div class="bill-total"><span>કુલ (Total) • '+esc(o.payment||"")+'</span><span>રેટ છુપાયેલ છે</span></div>'
     :'<div class="bill-line"><span>Subtotal</span><span>'+money(subtotal)+"</span></div>"+
@@ -1033,6 +1112,10 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
       return '<button class="stbtn'+(st[0]===o.status?" on":"")+'" onclick="setStatus(\''+o.id+'\',\''+st[0]+'\')">'+
         (st[0]===o.status?"✓ ":"")+st[1]+"</button>"}).join("")+"</div>"+
     '<button class="btn" onclick="printOneOrder(\''+o.id+'\')">🖨️ પ્રિન્ટ (Print)</button>'+
+    (isConfirmedOrder(o)?'<button class="btn" onclick="saveBillPdf(\''+o.id+'\')">📄 બિલ સેવ કરો (Save PDF)</button>':"")+
+    '<button class="btn white" onclick="toggleQtyEdit(\''+o.id+'\')">✏️ જથ્થો બદલો (Edit Qty)</button>'+
+    qtyEditHtml(o)+
+    (qtyChanges(o).length&&c.mobile?'<a class="btn green" href="'+tellCustomerLink(o)+'" target="_blank" rel="noopener">📲 ગ્રાહકને જણાવો (Tell Customer on WhatsApp)</a>':"")+
     '<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button></div>':"";
   return '<div class="order bill">'+
     '<div class="bill-head"><div class="bill-shop">Radha Krishna Motors</div>'+
@@ -1048,7 +1131,9 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
     '<div class="bill-status">'+statusIcon+" "+esc(STATUS_GU[o.status]||o.status)+"</div>"+
     '<div class="bill-steps">'+statusProgress(o.status)+"</div>"+
     '<div class="bill-items">'+items+"</div>"+totals+
+    (qtyChanges(o).length?'<div class="bill-note">✏️ જથ્થો દુકાને બદલ્યો છે — ઉપર નવું બિલ જુઓ (Quantity updated by shop — see updated bill above)</div>':"")+
     (admin?adminControls:
+      ((!hideAmounts&&isConfirmedOrder(o))?'<button class="btn" onclick="saveBillPdf(\''+o.id+'\')">📄 બિલ સેવ કરો (Save PDF)</button>':"")+
       '<div class="bill-foot">🙏 આભાર! (Thank you!)<br>બીજા પાર્ટ્સ જોઈએ તો WhatsApp કરો: '+
       '<a href="https://wa.me/918128146802">81281 46802</a></div>')+
     "</div>"}
@@ -1056,7 +1141,7 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
 function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf(o);
   var rows=(o.items||[]).map(function(i){var bl=billItemLines(i);
     return '<tr><td><b>'+esc(bl.top)+'</b>'+(bl.subBase?'<br><small>'+esc(bl.subBase)+'</small>':"")+
-      '</td><td class="pr-num">'+esc(i.qty)+' nos</td><td class="pr-num">'+money(Number(i.total)||0)+'</td></tr>'}).join("");
+      '</td><td class="pr-num">'+((Number(i.qty)||0)<=0?'0 nos<br>❌ સ્ટોકમાં નથી (Out of Stock)':esc(i.qty)+' nos')+'</td><td class="pr-num">'+money((Number(i.qty)||0)<=0?0:(Number(i.total)||0))+'</td></tr>'}).join("");
   return '<div class="pr-order"><h2>ઓર્ડર (Order) '+esc(o.id)+'</h2>'+
   '<div class="pr-meta">'+(no?'<b>'+billNoLabel(no)+'</b><br>':"")+'તારીખ (Date): '+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"<br>"+
   'ગ્રાહક (Customer): <b>'+esc(c.name||"—")+'</b> • કોડ (Code): '+esc(c.code||"—")+"<br>"+
@@ -1077,6 +1162,10 @@ function buildPrintHtml(label,list){var total=list.reduce(function(s,o){return s
   '<div class="pr-sum">કુલ ઓર્ડર (Total Orders): '+list.length+' • કુલ વેચાણ (Total Sale): '+money(total)+"</div></div>"+
   (list.length?list.map(printOrderBlock).join(""):'<div class="pr-empty">કોઈ ઓર્ડર નથી (No orders)</div>')}
 function doPrint(label,list){var html=buildPrintHtml(label,list);
+  var psH=document.getElementById("psHint");
+  if(psH)psH.innerHTML="iPhone પર પ્રિન્ટ ન ખુલે તો: આ પેજ Safari માં ખોલો → Share (⬆️) → Print. (If print does not open on iPhone, open this page in Safari → Share → Print.)";
+  var psB=document.getElementById("psPrintBtn");
+  if(psB)psB.textContent="🖨️ પ્રિન્ટ કરો (Print)";
   document.getElementById("printArea").innerHTML=html;
   document.getElementById("printSheetBody").innerHTML=html;
   var sh=document.getElementById("printSheet");sh.className="open";sh.scrollTop=0;
@@ -1405,7 +1494,8 @@ function doSaveBanners(){var lines=document.getElementById("bannerText").value.s
   btnFeedback("bannerBtn","✅ બેનર સેવ થયા (Banners saved)","બેનર સેવ કરો (Save Banners)")}
 function finishAddProduct(prod){added.push(prod);save("rkm_added",added);
   render();renderAdmin();saveMeta();
-  var pf=document.getElementById("npPhoto");if(pf)pf.value="";
+  ["npName","npCat","npVehicle","npBrand","npRate","npMin","npImg","npPhoto"].forEach(function(fid){
+    var el=document.getElementById(fid);if(el)el.value=""});
   btnFeedback("addBtn","✅ પ્રોડક્ટ ઉમેરાઈ ગયું (Product added)","પ્રોડક્ટ ઉમેરો (Add)")}
 function addProduct(){requireAdminPin("નવું પ્રોડક્ટ (Add Product)",doAddProduct)}
 function doAddProduct(){var name=document.getElementById("npName").value.trim(),
