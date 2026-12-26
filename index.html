@@ -57,7 +57,7 @@ header p{font-size:13px;opacity:.95}
 .price small{font-size:12px;color:#444;font-weight:600}
 .callrate{font-size:16px;line-height:1.35}.callrate a{color:#111;text-decoration:none}
 .approvalactions{display:flex;gap:8px;margin-top:10px}.approvalactions a{flex:1;margin-top:0}
-.pendingbadge,.confirmedbadge{display:inline-block;background:#8fd694;color:#111;border-radius:14px;padding:2px 9px;font-size:12px;font-weight:800;margin-top:4px}
+.pendingbadge,.confirmedbadge,.removedbadge{display:inline-block;background:#8fd694;color:#111;border-radius:14px;padding:2px 9px;font-size:12px;font-weight:800;margin-top:4px}.removedbadge{background:#ffd6d6}
 .minq{font-size:12px;color:var(--grey)}
 .variants{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
 .var{border:1.5px solid #bbb;background:#fff;border-radius:18px;padding:5px 10px;font-weight:700;font-family:inherit;font-size:13px}
@@ -566,7 +566,7 @@ function render(){renderCats();renderCatGrid();
     var cl=cardLines(p);
     return '<div class="card">'+img+'<div class="in"><div class="pname">'+esc(cl.bold)+"</div>"+
       (cl.meta?'<div class="meta">'+esc(cl.meta)+"</div>":"")+varHtml+
-      (gated?'<div class="price callrate"><a href="tel:+918128146802">રેટ માટે કૉલ કરો (Call for Rate) 81281 46802</a></div>'
+      (gated?'<div class="price callrate">'+(customerBlocked?'⛔ એકાઉન્ટ બંધ છે (Account Blocked)':'⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)')+'</div>'
         :'<div class="price">'+money(rateOf(p,v))+" <small>"+((p.pack||1)>1?"/ "+p.pack+" nos":"/ 1 nos")+"</small></div>")+
       (gated?"":'<div class="minq">ઓછામાં ઓછા (Min): '+p.min+" nos</div>")+action+"</div></div>"}).join("");
   renderCartBar()}
@@ -584,7 +584,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
       return '<div class="line cartline"><span>'+esc(itemName(e.p,e.v))+"<br>"+e.qty+' nos</span>'+
       '<span class="cright"><span class="cstep"><button disabled>−</button><b>'+e.qty+'</b><button disabled>+</button></span></span></div>'}).join("")
       :'<div class="empty">કાર્ટ ખાલી છે (Cart is empty)</div>';
-    document.getElementById("cartSummary").innerHTML=customerBlocked?'<div class="hint"><b>તમારું એકાઉન્ટ અત્યારે બંધ છે. રેટ અને ઓર્ડર બંધ છે.</b><br>(Your account is currently blocked. Rates and ordering are closed.)</div>':'<div class="hint"><b>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.</b><br>(Rates and ordering open after shop confirms your account.)</div>';
+    document.getElementById("cartSummary").innerHTML=customerBlocked?'<div class="hint"><b>તમારું એકાઉન્ટ અત્યારે બંધ છે. રેટ અને ઓર્ડર બંધ છે.</b><br>(Your account is currently blocked. Rates and ordering are closed.)</div>':'<div class="hint"><b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)</div>';
     document.getElementById("upiBox").innerHTML="";
     document.getElementById("addToPrev").innerHTML="";
     renderCustomer();renderCartBar();return}
@@ -947,16 +947,16 @@ function removeOrder(id,btn){
   save("rkm_orders",localOrders);refreshOrders();renderAdmin();renderMyOrders();renderCart();
   if(currentCustMobile)showCustomer(currentCustMobile)}
 function knownCustomers(){var map={};
-  Object.keys(codes).forEach(function(m){map[m]={mobile:m,code:codes[m],name:"",garage:"",address:"",blocked:false,approved:false}});
+  Object.keys(codes).forEach(function(m){map[m]={mobile:m,code:codes[m],name:"",garage:"",address:"",blocked:false,approved:false,removed:false}});
   orders.forEach(function(o){if(o.customer&&o.customer.mobile){var m=String(o.customer.mobile);
     var prev=map[m]||{};
     map[m]={mobile:m,code:o.customer.code||codes[m]||prev.code||"",name:o.customer.name||prev.name||"",
-      garage:o.customer.garage||prev.garage||"",address:o.customer.address||prev.address||"",blocked:!!prev.blocked,approved:prev.approved===true}}});
+      garage:o.customer.garage||prev.garage||"",address:o.customer.address||prev.address||"",blocked:!!prev.blocked,approved:prev.approved===true,removed:!!prev.removed}}});
   remoteCustomers.forEach(function(c){if(!c||!c.mobile)return;var m=String(c.mobile),prev=map[m]||{};
     map[m]={mobile:m,code:c.code||prev.code||"",name:c.name||prev.name||"",
-      garage:c.garage||prev.garage||"",address:c.address||prev.address||"",blocked:!!c.blocked,approved:c.approved===true}});
+      garage:c.garage||prev.garage||"",address:c.address||prev.address||"",blocked:!!c.blocked,approved:c.approved===true&&!c.removed,removed:!!c.removed}});
   return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){
-    var pa=a.approved===true?1:0,pb=b.approved===true?1:0;
+    var pa=a.removed?2:(a.approved===true?1:0),pb=b.removed?2:(b.approved===true?1:0);
     if(pa!==pb)return pa-pb;
     return String(a.code||"9999").localeCompare(String(b.code||"9999"))||
       String(a.mobile).localeCompare(String(b.mobile))})}
@@ -983,34 +983,47 @@ function showCustomer(mobile){var list=knownCustomers(),c=null,i;
   var mine=orders.filter(function(o){return o.customer&&String(o.customer.mobile)===String(c.mobile)})
     .slice().reverse();
   var total=mine.reduce(function(s,o){return s+(Number(o.total)||0)},0);
-  box.innerHTML='<div class="order"><h2>👤 '+esc(c.name||"—")+"</h2>"+
-    '<div class="line"><span>કોડ (Code)</span><b>'+esc(c.code||"—")+"</b></div>"+
-    '<div class="line"><span>ગેરેજ (Garage)</span><b>'+esc(c.garage||"—")+"</b></div>"+
-    '<div class="line"><span>મોબાઈલ (Mobile)</span><b>'+esc(c.mobile)+"</b></div>"+
+  box.innerHTML='<div class="order"><h2>'+esc(c.code||"—")+"</h2>"+
+    '<div class="line"><span>Name:</span><b>'+esc(c.name||"—")+"</b></div>"+
+    '<div class="line"><span>Garage Name:</span><b>'+esc(c.garage||"—")+"</b></div>"+
+    '<div class="line"><span>Number:</span><b>'+esc(c.mobile)+"</b></div>"+
     '<div class="line"><span>સરનામું (Address)</span><b>'+esc(c.address||"—")+"</b></div>"+
-    '<div class="line"><span>સ્થિતિ (Status)</span><b>'+(c.blocked?"⛔ બ્લોક (Blocked)":"✅ ચાલુ (Active)")+"</b></div>"+
-    '<div class="line"><span>કન્ફર્મ (Confirmation)</span><b>'+(c.approved===true?"✅ Confirmed":"⏳ કન્ફર્મ બાકી (Pending)")+"</b></div>"+
+    '<div class="line"><span>સ્થિતિ (Status)</span><b>'+(c.removed?"🗑 રિમૂવ (Removed)":c.blocked?"⛔ બ્લોક (Blocked)":"✅ ચાલુ (Active)")+"</b></div>"+
+    '<div class="line"><span>કન્ફર્મ (Confirmation)</span><b>'+(c.removed?"🗑 Removed — કોડ સાચવેલો છે (Code Reserved)":c.approved===true?"✅ Confirmed":"⏳ કન્ફર્મ બાકી (Pending)")+"</b></div>"+
     '<div class="line total"><span>કુલ ઓર્ડર (Total Orders): '+mine.length+
       '</span><b>'+money(total)+"</b></div>"+
-    (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">✅ કન્ફર્મ કરો (Confirm Customer)</button>')+
-    '<button class="btn '+(c.blocked?"":"white")+'" onclick="toggleBlock(\''+esc(c.mobile)+'\')">'+
-      (c.blocked?"✅ બ્લોક ખોલો (Unblock Customer)":"⛔ ગ્રાહક બ્લોક કરો (Block Customer)")+"</button></div>"+
+    (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">'+(c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again — Same Code "+esc(c.code||"")+")":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+
+    (c.removed?"":'<button class="btn '+(c.blocked?"":"white")+'" onclick="toggleBlock(\''+esc(c.mobile)+'\')">'+
+      (c.blocked?"✅ બ્લોક ખોલો (Unblock Customer)":"⛔ ગ્રાહક બ્લોક કરો (Block Customer)")+"</button>"+
+    '<button class="btn white" onclick="removeCustomer(\''+esc(c.mobile)+'\',this)">🗑 ગ્રાહક રિમૂવ કરો (Remove Customer)</button>')+"</div>"+
+    '<h3 style="margin:14px 0 4px">📦 અગાઉના ઓર્ડર (Previous Orders): '+mine.length+"</h3>"+
     (mine.length?mine.map(function(o){return orderHtml(o,true)}).join("")
       :'<div class="empty">આ ગ્રાહકનો કોઈ ઓર્ડર નથી (No orders from this customer)</div>')}
-function updatePendingBadge(){var n=knownCustomers().filter(function(c){return c.approved!==true}).length;
+function updatePendingBadge(){var n=knownCustomers().filter(function(c){return c.approved!==true&&!c.removed}).length;
   var b=document.getElementById("pendingBadge");
   if(b)b.innerHTML=n?'<br><span class="pendingbadge">⏳ '+n+' કન્ફર્મ બાકી (Pending)</span>':""}
+function custRowHtml(c){
+  return '<div><button class="custrow" onclick="showCustomer(\''+esc(c.mobile)+'\')">'+
+    "<b>"+esc(c.code||"—")+"</b><br>"+
+    "Name: "+esc(c.name||"—")+"<br>"+
+    "Garage Name: "+esc(c.garage||"—")+"<br>"+
+    "Number: "+esc(c.mobile)+"<br>"+
+    (c.removed?'<span class="removedbadge">🗑 Removed</span>':
+      c.approved===true?'<span class="confirmedbadge">✅ Confirmed</span>':
+      '<span class="pendingbadge">⏳ કન્ફર્મ બાકી (Pending)</span>')+
+    (c.blocked&&!c.removed?"<br>⛔ બ્લોક (Blocked)":"")+"</button>"+
+    (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">'+
+      (c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again — Same Code "+esc(c.code||"")+")":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+"</div>"}
 function renderCustomers(){var list=knownCustomers(),el=document.getElementById("custList");
   updatePendingBadge();
   if(!el)return;
-  el.innerHTML=list.length?list.map(function(c){
-    return '<div><button class="custrow" onclick="showCustomer(\''+esc(c.mobile)+'\')">'+
-      "<b>કોડ (Code) "+esc(c.code||"—")+"</b> • "+esc(c.name||"—")+"<br>"+
-      esc(c.garage||"—")+" • 📱 "+esc(c.mobile)+
-      (c.approved===true?'<br><span class="confirmedbadge">✅ Confirmed</span>':'<br><span class="pendingbadge">⏳ કન્ફર્મ બાકી (Pending)</span>')+
-      (c.blocked?"<br>⛔ બ્લોક (Blocked)":"")+"</button>"+
-      (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">✅ કન્ફર્મ કરો (Confirm Customer)</button>')+"</div>"}).join("")
-    :'<div class="empty">હજુ કોઈ ગ્રાહક નથી (No customers yet)</div>'}
+  var active=list.filter(function(c){return !c.removed}),
+      removed=list.filter(function(c){return c.removed});
+  el.innerHTML=(active.length?active.map(custRowHtml).join("")
+      :'<div class="empty">હજુ કોઈ ગ્રાહક નથી (No customers yet)</div>')+
+    (removed.length?'<h3 style="margin:16px 0 4px">🗑 રિમૂવ કરેલા ગ્રાહક (Removed Customers)</h3>'+
+      '<div class="hint">કોડ તે જ નંબર માટે સાચવેલો છે. ફરી કન્ફર્મ કરો તો જૂનો જ કોડ પાછો મળશે.<br>(Code stays reserved for that number. Confirm again to restore the same code.)</div>'+
+      removed.map(custRowHtml).join(""):"")}
 function renderAdmin(){if(!adminOK)return;
   var who=document.getElementById("adminWho");
   if(who)who.innerHTML="Admin login: <b>"+esc(fbAuth&&fbAuth.currentUser?fbAuth.currentUser.email:"")+"</b>";
@@ -1132,7 +1145,7 @@ function isApprovalGated(){if(adminOK)return false;
 function updateApprovalUI(){var box=document.getElementById("approvalBox");if(!box)return;
   if(adminIsOpen()){box.style.display="none";return}
   if(isApprovalGated()&&customer&&customer.mobile&&!customerBlocked){
-    box.innerHTML="<b>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.</b><br>(Rates and ordering open after shop confirms your account.)"+
+    box.innerHTML="<b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)"+
       '<div class="approvalactions"><a class="btn white" href="tel:+918128146802">📞 કૉલ કરો (Call) 81281 46802</a>'+
       '<a class="btn green" href="https://wa.me/918128146802">WhatsApp કરો</a></div>';
     box.style.display="block"}
@@ -1180,7 +1193,7 @@ function startMyOrders(mobile){if(!fbDb)return;
 function startAdminListeners(){if(!fbDb||!adminOK)return;
   if(!unsubAdminOrders)unsubAdminOrders=fbDb.collection("orders").onSnapshot(function(snap){
     remoteAll=snap.docs.map(docToOrder);refreshOrders();
-    if(adminOK){renderAdmin();renderMyOrders()}
+    if(adminOK){renderAdmin();renderMyOrders();if(currentCustMobile)showCustomer(currentCustMobile)}
   },function(){});
   if(!unsubAdminCust)unsubAdminCust=fbDb.collection("customers").onSnapshot(function(snap){
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
@@ -1191,9 +1204,9 @@ function confirmCustomer(mobile){var list=knownCustomers(),c=null,i;
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
   remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:!!c.blocked,approved:true});
+    address:c.address||"",blocked:!!c.blocked,approved:true,removed:false});
   if(fbDb)fbDb.collection("customers").doc(String(mobile)).set({mobile:String(mobile),
-    code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",approved:true,
+    code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",approved:true,removed:false,
     updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
   renderCustomers();if(currentCustMobile)showCustomer(mobile)}
 function toggleBlock(mobile){var list=knownCustomers(),c=null,i;
@@ -1201,10 +1214,30 @@ function toggleBlock(mobile){var list=knownCustomers(),c=null,i;
   if(!c)return;var nb=!c.blocked;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
   remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:nb,approved:c.approved===true});
+    address:c.address||"",blocked:nb,approved:c.approved===true,removed:!!c.removed});
   if(fbDb)fbDb.collection("customers").doc(String(mobile)).set({mobile:String(mobile),
     code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",blocked:nb},
     {merge:true}).catch(function(){});
+  renderCustomers();showCustomer(mobile)}
+var removeCustArm={};
+function removeCustomer(mobile,btn){mobile=String(mobile);
+  if(!removeCustArm[mobile]){removeCustArm[mobile]=true;
+    if(btn){var old=btn.textContent;
+      btn.textContent="⚠️ ખરેખર રિમૂવ કરો? ફરી દબાવો (Tap again to Remove)";
+      setTimeout(function(){delete removeCustArm[mobile];
+        if(btn&&btn.isConnected!==false)btn.textContent=old},4000)}
+    return}
+  delete removeCustArm[mobile];
+  var list=knownCustomers(),c=null,i;
+  for(i=0;i<list.length;i++)if(String(list[i].mobile)===mobile)c=list[i];
+  if(!c)return;
+  remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==mobile});
+  remoteCustomers.push({mobile:mobile,code:c.code||"",name:c.name||"",garage:c.garage||"",
+    address:c.address||"",blocked:!!c.blocked,approved:false,removed:true});
+  if(fbDb)fbDb.collection("customers").doc(mobile).set({mobile:mobile,
+    code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",
+    removed:true,approved:false,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
+  if(customer&&String(customer.mobile)===mobile)setCustomerApproval(mobile,false);
   renderCustomers();showCustomer(mobile)}
 function afterCustomerAuth(c){var mobile=String(c.mobile);
   startMyOrders(mobile);
@@ -1212,7 +1245,7 @@ function afterCustomerAuth(c){var mobile=String(c.mobile);
   var ref=fbDb.collection("customers").doc(mobile);
   unsubCustDoc=ref.onSnapshot(function(doc){
     if(!doc.exists){setBlockedUI(false);setCustomerApproval(mobile,false)}
-    if(doc.exists){var d=doc.data()||{};setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true);
+    if(doc.exists){var d=doc.data()||{};setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true&&!d.removed);
       if(d.code&&customer&&String(customer.mobile)===mobile&&customer.code!==d.code){
         customer.code=d.code;codes[mobile]=d.code;save("rkm_codes",codes);
         save("rkm_customer",customer);renderCustomer()}}
@@ -1221,7 +1254,7 @@ function afterCustomerAuth(c){var mobile=String(c.mobile);
     if(doc.exists){var d=doc.data()||{};
       if(d.code){codes[mobile]=d.code;save("rkm_codes",codes);
         if(customer&&String(customer.mobile)===mobile){customer.code=d.code;save("rkm_customer",customer);renderCustomer()}}
-      setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true);
+      setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true&&!d.removed);
       ref.set({mobile:mobile,code:d.code||codes[mobile]||"",name:c.name,garage:c.garage,
         address:c.address,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
       return}
