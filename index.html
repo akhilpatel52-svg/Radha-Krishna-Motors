@@ -254,7 +254,7 @@ body>*:not(#printArea){display:none!important}
       <div class="adminsec" id="sec-add">
         <h2>નવું પ્રોડક્ટ (Add Product)</h2>
         <label>નામ (Name)</label><input id="npName">
-        <label>કેટેગરી (Category)</label><select id="npCat"></select>
+        <label>કેટેગરી (Category — નવી કેટેગરી લખી પણ શકો છો, દા.ત. Horn / type a new one also)</label><input id="npCat" list="npCatList" placeholder="દા.ત. Horn"><datalist id="npCatList"></datalist>
         <label>ગાડી (Vehicle)</label><input id="npVehicle">
         <label>બ્રાન્ડ (Brand)</label><input id="npBrand">
         <label>રેટ ₹ (Rate)</label><input id="npRate" type="number">
@@ -294,7 +294,10 @@ body>*:not(#printArea){display:none!important}
 var ADMIN_PIN=load("rkm_pin","1234");
 var OWNER_WHATSAPP="918128146802";
 var OWNER_UPI="8128146802@upi";
-var CATEGORIES=["All Products","Engine Oil","Spark Plug","Brake Shoe","Chain Kit","Lever","Halogen","Bearing","Indicator"];
+/* Known categories keep this order; the live category list is derived from
+   product data (allCategories/tileCategories), so a product with a NEW category
+   (e.g. Horn) automatically gets a front tile, a chip and an All-list place. */
+var CAT_CHIP_ORDER=["Engine Oil","Spark Plug","Brake Shoe","Chain Kit","Lever","Halogen","Bearing","Indicator"];
 var CAT_GU={"All Products":"બધા પ્રોડક્ટ","Engine Oil":"એન્જિન ઓઈલ","Spark Plug":"સ્પાર્ક પ્લગ","Brake Shoe":"બ્રેક શૂ","Chain Kit":"ચેઈન કિટ","Lever":"લિવર","Halogen":"હેલોજન","Bearing":"બેરિંગ","Indicator":"ઇન્ડિકેટર"};
 /* Front view: [Products] [All] side-by-side buttons. Products (default) = category
    photo tiles only; All = old view (chips + all product cards). Tile tap opens that
@@ -347,6 +350,24 @@ var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("r
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
 var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="";
 function products(){return BASE_PRODUCTS.concat(added).slice().sort(function(a,b){return (a.sort||99)-(b.sort||99)})}
+function presentCats(){var out=[];products().forEach(function(p){if(p.cat&&out.indexOf(p.cat)<0)out.push(p.cat)});return out}
+function orderedCats(order){var present=presentCats(),out=[];
+  order.forEach(function(c){if(present.indexOf(c)>=0&&out.indexOf(c)<0)out.push(c)});
+  present.forEach(function(c){if(out.indexOf(c)<0)out.push(c)});return out}
+function allCategories(){return ["All Products"].concat(orderedCats(CAT_CHIP_ORDER))}
+function tileCategories(){return orderedCats(CAT_TILE_ORDER)}
+function catLabel(c){return CAT_GU[c]?CAT_GU[c]+" ("+c+")":c}
+/* Card lines (owner rule): bold top = vehicle/model (photo already shows what
+   it is); smaller line below = product name + brand. No vehicle: bold = the
+   model/spec part of the name (Bearing 6301 -> 6301, Halogen 12V 35W -> 12V 35W)
+   or the full name (Castrol Activ 20W-40), detail = category (+ brand if not
+   already in the name). */
+function cardLines(p){
+  if(p.vehicle)return{bold:p.vehicle,meta:[p.name,p.brand].filter(Boolean).join(" \u2022 ")};
+  var rest=p.name.indexOf(p.cat+" ")===0?p.name.slice(p.cat.length+1):"";
+  if(rest&&/^[0-9]/.test(rest))return{bold:rest,meta:[p.cat,p.brand].filter(Boolean).join(" \u2022 ")};
+  var meta=p.name===p.cat?(p.brand||""):[p.cat,(p.brand&&p.name.indexOf(p.brand)<0)?p.brand:""].filter(Boolean).join(" \u2022 ");
+  return{bold:p.name,meta:meta}}
 function findP(id){var ps=products();for(var i=0;i<ps.length;i++)if(ps[i].id===id)return ps[i];return null}
 function vkey(id,label){return id+"|"+label}
 function rateOf(p,v){var o=overrides[vkey(p.id,v.label)];return o&&o.rate!=null?Number(o.rate):v.rate}
@@ -358,28 +379,28 @@ function cartEntries(){var out=[];Object.keys(cart).forEach(function(k){var part
   var v=null;p.variants.forEach(function(x){if(x.label===parts.slice(1).join("|"))v=x});if(!v)return;
   out.push({key:k,p:p,v:v,qty:cart[k],total:lineTotal(p,v,cart[k])})});return out}
 function cartSubtotal(){return cartEntries().reduce(function(s,e){return s+e.total},0)}
-function itemName(p,v){return p.name+(p.vehicle?" — "+p.vehicle:"")+(p.brand?" ("+p.brand+")":"")+(v.label?" ["+v.label+"]":"")}
+function itemName(p,v){return p.name+(p.vehicle?" — "+p.vehicle:"")+((p.brand&&p.name.indexOf(p.brand)<0)?" ("+p.brand+")":"")+(v.label?" ["+v.label+"]":"")}
 
 function renderBanners(){var texts=load("rkm_banners",DEFAULT_BANNERS);
   document.getElementById("banners").innerHTML=texts.map(function(t,i){
     return '<div class="banner"><img src="'+BANNER_IMGS[i%BANNER_IMGS.length]+'" alt=""><div class="bt">'+esc(t)+"</div></div>"}).join("");
   var n=load("rkm_notice","");var el=document.getElementById("notice");
   el.style.display=n?"block":"none";el.textContent=n?"📢 "+n:"";}
-function renderCats(){document.getElementById("cats").innerHTML=CATEGORIES.map(function(c){
-  return '<button class="cat'+(c===curCat?" on":"")+'" onclick="setCat(\''+c+'\')">'+esc(CAT_GU[c]||c)+" ("+esc(c)+")</button>"}).join("");
+function renderCats(){document.getElementById("cats").innerHTML=allCategories().map(function(c){
+  return '<button class="cat'+(c===curCat?" on":"")+'" onclick="setCat(\''+esc(c)+'\')">'+esc(catLabel(c))+"</button>"}).join("");
   var vehicles=["All"];products().forEach(function(p){if((curCat==="All Products"||p.cat===curCat)&&p.vehicle&&vehicles.indexOf(p.vehicle)<0)vehicles.push(p.vehicle)});
   if(vehicles.indexOf(curVehicle)<0)curVehicle="All";
   document.getElementById("chips").innerHTML=vehicles.length>1?vehicles.map(function(v){
     return '<button class="chip'+(v===curVehicle?" on":"")+'" onclick="setVehicle(\''+esc(v)+'\')">'+(v==="All"?"બધી ગાડી (All)":esc(v))+"</button>"}).join(""):"";}
 function renderCatGrid(){var ps=products();
-  document.getElementById("catGrid").innerHTML=CAT_TILE_ORDER.map(function(c){
+  document.getElementById("catGrid").innerHTML=tileCategories().map(function(c){
     var catItems=ps.filter(function(p){return p.cat===c}),n=catItems.length,first=null;
     for(var i=0;i<catItems.length;i++){if(catItems[i].img){first=catItems[i];break}}
     var photo=first?'<img src="'+esc(first.img)+'" alt="'+esc(c)+'" loading="lazy">'
       :'<span class="cicon">'+(CAT_ICON[c]||"📦")+'</span>';
-    return '<button class="cattile" onclick="openCat(\''+c+'\')">'+photo
+    return '<button class="cattile" onclick="openCat(\''+esc(c)+'\')">'+photo
       +'<span class="cname">'+esc(CAT_GU[c]||c)+'</span>'
-      +'<span class="ceng">('+esc(c)+')</span>'
+      +(CAT_GU[c]?'<span class="ceng">('+esc(c)+')</span>':"")
       +'<span class="ccount">'+n+' આઇટમ ('+n+' items)</span></button>'}).join("");}
 function setView(v){shopMode=v;inCat=false;curCat="All Products";curVehicle="All";document.getElementById("search").value="";render()}
 function openCat(c){shopMode="products";inCat=true;curCat=c;curVehicle="All";document.getElementById("search").value="";render();
@@ -398,7 +419,7 @@ function render(){renderCats();renderCatGrid();
   document.getElementById("backCats").style.display=catList?"block":"none";
   var head=document.getElementById("allHead");
   head.style.display=catList?"block":"none";
-  if(catList)head.textContent=(CAT_GU[curCat]||curCat)+" ("+curCat+")";
+  if(catList)head.textContent=catLabel(curCat);
   document.getElementById("cats").style.display=allList?"flex":"none";
   document.getElementById("chips").style.display=(allList||catList)?"flex":"none";
   document.getElementById("grid").style.display=tiles?"none":"grid";
@@ -415,8 +436,9 @@ function render(){renderCats();renderCatGrid();
       :qty>0?'<div class="qtyrow"><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',-1)\">−</button><b>"+qty+' nos</b><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+</button></div>"
       :'<button class="add" onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+ ઉમેરો (Add "+p.min+")</button>";
     var img=p.img?'<img src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div style="height:150px;display:flex;align-items:center;justify-content:center;font-size:52px;background:#f4f4f4">📦</div>';
-    return '<div class="card">'+img+'<div class="in"><div class="pname">'+esc(p.name)+"</div>"+
-      '<div class="meta">'+esc([p.vehicle,p.brand].filter(Boolean).join(" • "))+"</div>"+varHtml+
+    var cl=cardLines(p);
+    return '<div class="card">'+img+'<div class="in"><div class="pname">'+esc(cl.bold)+"</div>"+
+      (cl.meta?'<div class="meta">'+esc(cl.meta)+"</div>":"")+varHtml+
       '<div class="price">'+money(rateOf(p,v))+" <small>"+((p.pack||1)>1?"/ "+p.pack+" nos":"/ 1 nos")+"</small></div>"+
       '<div class="minq">ઓછામાં ઓછા (Min): '+p.min+" nos</div>"+action+"</div></div>"}).join("");
   renderCartBar()}
@@ -660,7 +682,7 @@ function renderAdmin(){if(!adminOK)return;
     :'<div class="empty">આ સમયમાં કોઈ ઓર્ડર નથી (No orders in this period)</div>';
   document.getElementById("noticeText").value=load("rkm_notice","");
   document.getElementById("bannerText").value=load("rkm_banners",DEFAULT_BANNERS).join("\n");
-  document.getElementById("npCat").innerHTML=CATEGORIES.slice(1).map(function(c){return "<option>"+c+"</option>"}).join("");
+  document.getElementById("npCatList").innerHTML=allCategories().slice(1).map(function(c){return "<option value=\""+esc(c)+"\"></option>"}).join("");
   document.getElementById("adminProducts").innerHTML=products().map(function(p){
     return p.variants.map(function(v){var k=vkey(p.id,v.label);
       return '<div class="adminitem"><span>'+esc(itemName(p,v))+"<br><small>Min "+p.min+"</small></span>"+
@@ -680,9 +702,10 @@ function saveBanners(){var lines=document.getElementById("bannerText").value.spl
   if(lines.length)save("rkm_banners",lines);renderBanners();
   btnFeedback("bannerBtn","✅ બેનર સેવ થયા (Banners saved)","બેનર સેવ કરો (Save Banners)")}
 function addProduct(){var name=document.getElementById("npName").value.trim(),
+    cat=document.getElementById("npCat").value.trim(),
     rate=Number(document.getElementById("npRate").value),min=Math.max(1,Number(document.getElementById("npMin").value)||1);
-  if(!name||!(rate>0)){btnFeedback("addBtn","નામ અને રેટ ભરો (Fill name and rate)","પ્રોડક્ટ ઉમેરો (Add)");return}
-  added.push({id:"custom-"+Date.now(),cat:document.getElementById("npCat").value,name:name,
+  if(!name||!cat||!(rate>0)){btnFeedback("addBtn","નામ, કેટેગરી અને રેટ ભરો (Fill name, category and rate)","પ્રોડક્ટ ઉમેરો (Add)");return}
+  added.push({id:"custom-"+Date.now(),cat:cat,name:name,
     vehicle:document.getElementById("npVehicle").value.trim(),brand:document.getElementById("npBrand").value.trim(),
     img:document.getElementById("npImg").value.trim(),min:min,pack:1,sort:90,variants:[{label:"",rate:rate}]});
   save("rkm_added",added);render();renderAdmin();
