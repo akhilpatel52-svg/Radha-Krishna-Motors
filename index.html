@@ -406,7 +406,7 @@ body>*:not(#printArea){display:none!important}
         <input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
         <button class="btn" id="pinSetBtn" onclick="setAdminPin()">PIN સેટ કરો (Set PIN)</button>
         <button class="btn white" id="pinRemoveBtn" style="display:none" onclick="removeAdminPin()">PIN કાઢો (Remove PIN)</button>
-        <div class="hint">PIN ચાલુ હોય તો રેટ, સ્ટોક, નવું પ્રોડક્ટ, નોટિસ/બેનર અને ગ્રાહક કન્ફર્મ/બ્લોક/રિમૂવ પહેલાં PIN માંગશે. ઓર્ડર સ્ટેટસ પર PIN નથી.<br>(With PIN on, rate, stock, add product, notice/banner and customer confirm/block/remove ask for PIN first. Order status has no PIN.)</div>
+        <div class="hint">PIN ચાલુ હોય તો દરેક બદલાવ પર PIN માંગશે — રેટ, સ્ટોક, નવું પ્રોડક્ટ, નોટિસ/બેનર અને ગ્રાહક કન્ફર્મ/બ્લોક/રિમૂવ. ઓર્ડર સ્ટેટસ પર PIN નથી.<br>(With PIN on, PIN is asked on EVERY change — rate, stock, add product, notice/banner and customer confirm/block/remove. Order status has no PIN.)</div>
         <button class="btn" id="signOutBtn" onclick="adminSignOut()">લોગઆઉટ (Sign Out)</button>
         <button class="btn white" id="clearBtn" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
         <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
@@ -1051,7 +1051,7 @@ function openAdmin(){var el=document.getElementById("adminPanel");
 /* Admin change-PIN: hash only in meta/settings (adminPinHash), never plain.
    Protects rate/stock/add-product/notice/banner/customer confirm-block-remove
    (and clear-test-data). Order status intentionally has NO PIN (daily work).
-   Correct PIN unlocks changes for 10 minutes in this session. */
+   PIN is asked on EVERY protected change — no session unlock/remember. */
 var adminPinHash=load("rkm_admin_pin_hash",null),pinUnlockUntil=0,pinPending=null;
 function hashPin(pin){pin="rkm-admin-pin:"+String(pin);
   if(window.crypto&&crypto.subtle&&crypto.subtle.digest&&window.TextEncoder){
@@ -1062,7 +1062,7 @@ function hashPin(pin){pin="rkm-admin-pin:"+String(pin);
 function hashPinFallback(str){var h1=5381,h2=52711,i;
   for(i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=((h1<<5)+h1+c)>>>0;h2=((h2<<5)+h2+c)>>>0}
   return "fb:"+h1.toString(16)+h2.toString(16)}
-function pinUnlocked(){return !adminPinHash||Date.now()<pinUnlockUntil}
+function pinUnlocked(){return !adminPinHash}
 function requireAdminPin(what,fn){
   if(pinUnlocked()){fn();return true}
   pinPending=fn;
@@ -1074,7 +1074,7 @@ function requireAdminPin(what,fn){
   return false}
 function submitAdminPin(){var pin=document.getElementById("pinInput").value.trim();
   hashPin(pin).then(function(h){
-    if(h===adminPinHash){pinUnlockUntil=Date.now()+10*60*1000;
+    if(h===adminPinHash){
       document.getElementById("pinOverlay").classList.remove("open");
       document.getElementById("pinInput").value="";
       var fn=pinPending;pinPending=null;if(fn)fn()}
@@ -1085,7 +1085,7 @@ function cancelAdminPin(){pinPending=null;
   document.getElementById("pinInput").value="";
   if(adminOK){renderAdmin();if(currentCustMobile)showCustomer(currentCustMobile)}}
 function updatePinSettingsUI(){var st=document.getElementById("pinStatus");if(!st)return;
-  st.innerHTML=adminPinHash?"🔐 PIN ચાલુ છે (PIN is ON) — બદલાવ પહેલાં PIN માંગશે."
+  st.innerHTML=adminPinHash?"🔐 PIN ચાલુ છે (PIN is ON) — દરેક બદલાવ પર PIN માંગશે. (PIN asked on every change.)"
     :"⚠️ PIN સેટ નથી (PIN not set) — સુરક્ષા માટે નીચે 4 અંકનો PIN સેટ કરો. (Set a 4-digit PIN below for safety.)";
   document.getElementById("pinOldWrap").style.display=adminPinHash?"block":"none";
   document.getElementById("pinRemoveBtn").style.display=adminPinHash?"block":"none";
@@ -1093,7 +1093,7 @@ function updatePinSettingsUI(){var st=document.getElementById("pinStatus");if(!s
 function setAdminPin(){var np=document.getElementById("pinNew").value.trim();
   if(!/^\d{4}$/.test(np)){btnFeedback("pinSetBtn","4 અંકનો PIN નાખો (Enter 4-digit PIN)","PIN સેટ કરો (Set PIN)");return}
   var finish=function(){hashPin(np).then(function(h){adminPinHash=h;
-    save("rkm_admin_pin_hash",h);pinUnlockUntil=Date.now()+10*60*1000;saveMeta();
+    save("rkm_admin_pin_hash",h);saveMeta();
     document.getElementById("pinNew").value="";document.getElementById("pinOld").value="";
     updatePinSettingsUI();
     btnFeedback("pinSetBtn","✅ PIN સેટ થઈ ગયો (PIN set)","PIN બદલો (Change PIN)")})};
