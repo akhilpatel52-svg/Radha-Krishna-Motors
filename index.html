@@ -174,6 +174,7 @@ body>*:not(#printArea){display:none!important}
   </div>
   <div class="banners" id="banners"></div>
   <div class="notice" id="notice" style="display:none"></div>
+  <div class="notice" id="blockedBox" style="display:none;border-color:#b00020;background:#fdecea;color:#b00020"></div>
 
   <div class="tabs" id="mainTabs">
     <button id="tabShop" class="on" onclick="showTab('shop')">🛒 દુકાન (Shop)</button>
@@ -233,13 +234,15 @@ body>*:not(#printArea){display:none!important}
   <section class="panel" id="adminPanel">
     <h2>Admin Panel</h2>
     <div id="adminLogin">
-      <label>PIN નાખો (Enter PIN)</label>
-      <input id="adminPin" type="password" inputmode="numeric" placeholder="PIN">
-      <button class="btn" id="loginBtn" onclick="adminLogin()">ખોલો (Open)</button>
+      <label>Admin Email</label>
+      <input id="adminEmail" type="email" placeholder="radhakrishnamotors52@gmail.com" autocomplete="username">
+      <label>Password</label>
+      <input id="adminPass" type="password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()">
+      <button class="btn" id="loginBtn" onclick="adminLogin()">લોગિન કરો (Login)</button>
       <button class="btn white" onclick="closeAdmin()">✕ બંધ કરો (Close)</button>
     </div>
     <div id="adminBody" style="display:none">
-      <div class="hint"><b>નોંધ:</b> અત્યારે રેટ / સ્ટોકના ફેરફાર ફક્ત <b>આ ફોન પર</b> લાગુ થશે. બધા ગ્રાહકોને લાઈવ દેખાય એ માટે ડેટાબેઝ (Firebase) સેટઅપ પછી થશે.<br><b>Note:</b> Rate/stock changes currently apply on <b>this device only</b>. Live sync for all customers comes with database setup.</div>
+      <div class="hint"><b>નોંધ:</b> ડેટાબેઝ જોડાયેલો છે — ઓર્ડર, રેટ, સ્ટોક, નોટિસ બધા ગ્રાહકોને <b>લાઈવ</b> દેખાશે.<br><b>Note:</b> Database connected — orders, rates, stock and notice sync <b>live</b> for all customers.</div>
       <div class="adminmenu">
         <button id="admBtn-orders" class="on" onclick="showAdminSection('orders')">📦 ઓર્ડર<br>(Orders)</button>
         <button id="admBtn-customers" onclick="showAdminSection('customers')">👥 ગ્રાહક / કોડ<br>(Customers / Code)</button>
@@ -262,7 +265,7 @@ body>*:not(#printArea){display:none!important}
         </select>
         <button class="btn" id="printTodayBtn" onclick="printOrders('today')">🖨️ આજના ઓર્ડર પ્રિન્ટ કરો (Print Today's Orders)</button>
         <button class="btn" id="printListedBtn" onclick="printOrders('listed')">🖨️ પસંદ કરેલા ઓર્ડર પ્રિન્ટ (Print Listed Orders)</button>
-        <div class="hint">નોંધ: પ્રિન્ટ ફક્ત આ ડિવાઇસના ઓર્ડરની થશે; ગ્રાહકના ફોનના ઓર્ડર WhatsApp પર મળશે — બધા ઓર્ડર PC પર પ્રિન્ટ કરવા ડેટાબેઝ જોઈશે. (Print is from this device only; customer-phone orders come on WhatsApp — printing all orders on PC needs the database.)</div>
+        <div class="hint">નોંધ: બધા ગ્રાહકોના ઓર્ડર અહીં એક જ જગ્યાએ આવશે અને પ્રિન્ટ પણ અહીંથી જ થશે. (All customer orders land here in one inbox and print from here.)</div>
         <div id="adminOrders"></div>
       </div>
 
@@ -289,7 +292,8 @@ body>*:not(#printArea){display:none!important}
         <label>બ્રાન્ડ (Brand)</label><input id="npBrand">
         <label>રેટ ₹ (Rate)</label><input id="npRate" type="number">
         <label>ઓછામાં ઓછી સંખ્યા (Min Qty)</label><input id="npMin" type="number" value="1">
-        <label>ફોટો લિંક (Photo URL — ખાલી રાખો તો 📦 દેખાશે)</label><input id="npImg">
+        <label>ફોટો લિંક (Photo URL — ખાલી રાખો તો કેટેગરીનો ફોટો દેખાશે)</label><input id="npImg">
+        <label>અથવા ફોનમાંથી ફોટો (Or photo from phone)</label><input id="npPhoto" type="file" accept="image/*">
         <button class="btn" id="addBtn" onclick="addProduct()">પ્રોડક્ટ ઉમેરો (Add)</button>
       </div>
 
@@ -304,9 +308,8 @@ body>*:not(#printArea){display:none!important}
 
       <div class="adminsec" id="sec-settings">
         <h2>⚙️ સેટિંગ (Settings)</h2>
-        <h2 style="margin-top:14px">PIN બદલો (Change PIN)</h2>
-        <label>નવો PIN (New PIN — 4 થી 8 અંક)</label><input id="newPin" type="password" inputmode="numeric" placeholder="New PIN">
-        <button class="btn" id="pinBtn" onclick="changePin()">PIN બદલો (Change PIN)</button>
+        <div class="hint" id="adminWho"></div>
+        <button class="btn" id="signOutBtn" onclick="adminSignOut()">લોગઆઉટ (Sign Out)</button>
         <button class="btn white" id="clearBtn" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
         <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
       </div>
@@ -317,11 +320,16 @@ body>*:not(#printArea){display:none!important}
 <button class="cartbar" id="cartBar" onclick="toggleCart()">🛒 કાર્ટ જુઓ (View Cart) — ₹0</button>
 
 <div id="printArea"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 "use strict";
-/* Owner settings — change PIN here. NOTE: UPI ID below is assumed from the mobile
-   number (8128146802@upi). Owner must confirm his real UPI ID before launch. */
-var ADMIN_PIN=load("rkm_pin","1234");
+/* NOTE: UPI ID below is assumed from the mobile number (8128146802@upi).
+   Owner must confirm his real UPI ID before launch.
+   Firebase database (project radha-krishna-motors, owner account
+   radhakrishnamotors52@gmail.com): orders/customers/meta live-sync;
+   everything still works offline from local cache if Firebase is unreachable. */
 var OWNER_WHATSAPP="918128146802";
 var OWNER_UPI="8128146802@upi";
 /* Known categories keep this order; the live category list is derived from
@@ -376,9 +384,14 @@ function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
-    orders=load("rkm_orders",[]), customer=load("rkm_customer",null), codes=load("rkm_codes",{}),
+    localOrders=load("rkm_orders",[]), orders=[], customer=load("rkm_customer",null), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
 var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="";
+/* Firebase state */
+var FB_CONFIG={apiKey:"AIzaSyDBsxyC6om-7FPwVj1rGYK-zZuIrssMxMs",authDomain:"radha-krishna-motors.firebaseapp.com",projectId:"radha-krishna-motors",storageBucket:"radha-krishna-motors.firebasestorage.app",messagingSenderId:"767959085142",appId:"1:767959085142:web:607febd1485d4836250bf7"};
+var ADMIN_EMAILS=["radhakrishnamotors52@gmail.com","jadugar-admin@radhakrishnamotors.in"];
+var fbAuth=null,fbDb=null,remoteMine=[],remoteAll=null,remoteCustomers=[],customerBlocked=false,
+    metaExists=false,customerSyncMobile="",unsubMine=null,unsubCustDoc=null,unsubAdminOrders=null,unsubAdminCust=null;
 function products(){return BASE_PRODUCTS.concat(added).slice().sort(function(a,b){return (a.sort||99)-(b.sort||99)})}
 function presentCats(){var out=[];products().forEach(function(p){if(p.cat&&out.indexOf(p.cat)<0)out.push(p.cat)});return out}
 function orderedCats(order){var present=presentCats(),out=[];
@@ -500,7 +513,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
     '<a class="btn" href="upi://pay?pa='+OWNER_UPI+'&pn=Radha%20Krishna%20Motors&am='+grand+'&cu=INR">📱 UPI એપથી પેમેન્ટ કરો (Pay via UPI App)</a>'+
     'પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો. (Send payment screenshot on WhatsApp.)</div>':"";
   var prev=orders.length?orders[orders.length-1]:null,box=document.getElementById("addToPrev");
-  if(prev&&(prev.status==="Received"||prev.status==="Confirm")&&es.length){
+  if(prev&&(prev.status==="Received"||prev.status==="Order Mila"||prev.status==="Confirm")&&es.length){
     box.innerHTML='<a class="btn white" href="#" style="display:block;text-align:center;text-decoration:none" onclick="return placeOrder(true,this)">➕ પાછલા ઓર્ડર ('+esc(prev.id)+') માં ઉમેરો (Add to Previous Order)</a>'+
     '<div class="hint">તમારો પાછલો ઓર્ડર હજુ Packed નથી થયો, એટલે એમાં વસ્તુ ઉમેરી શકો છો.</div>'}
   else if(prev&&prev.status==="Packed"&&es.length){
@@ -513,7 +526,7 @@ function renderCustomer(){var saved=document.getElementById("custSaved"),form=do
   else{saved.style.display="none";form.style.display="block"}}
 function validCust(c){return !!(c&&c.name&&c.garage&&/^[6-9]\d{9}$/.test(c.mobile||"")&&c.address)}
 function saveCustomer(c){if(!codes[c.mobile]){var n=Object.keys(codes).length+1;codes[c.mobile]=("000"+n).slice(-4);save("rkm_codes",codes)}
-  c.code=codes[c.mobile];customer=c;save("rkm_customer",c);return c}
+  c.code=codes[c.mobile];customer=c;save("rkm_customer",c);syncCustomer(c);return c}
 function openDetailsForm(){if(customer){document.getElementById("dName").value=customer.name||"";
   document.getElementById("dGarage").value=customer.garage||"";document.getElementById("dMobile").value=customer.mobile||"";
   document.getElementById("dAddress").value=customer.address||""}
@@ -554,9 +567,11 @@ function orderText(c,items,sub,del,grand,pay,note){var lines=["*Radha Krishna Mo
     "*Grand Total: "+money(grand)+"*","Payment: "+pay);
   return lines.join("\n")}
 function placeOrder(addToPrev,link){var es=cartEntries();if(!es.length){alert("કાર્ટ ખાલી છે (Cart is empty)");return false}
+  if(customerBlocked){setBlockedUI(true);var bb=document.getElementById("blockedBox");
+    if(bb&&bb.scrollIntoView)bb.scrollIntoView({behavior:"smooth"});return false}
   var c=getCustomer();if(!c)return false;
   var sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del,pay=payMode(),now=new Date();
-  var snap=es.map(function(e){return{name:itemName(e.p,e.v),qty:e.qty,total:e.total}});
+  var snap=es.map(function(e){return{id:e.p.id,label:e.v.label,name:itemName(e.p,e.v),qty:e.qty,rate:rateOf(e.p,e.v),total:e.total}});
   var order,note="";
   if(addToPrev&&orders.length){order=orders[orders.length-1];
     order.items=order.items.concat(snap);order.subtotal+=sub;
@@ -564,14 +579,15 @@ function placeOrder(addToPrev,link){var es=cartEntries();if(!es.length){alert("�
     note="Added items to order "+order.id+" (updated total "+money(order.total)+")";
     sub=order.subtotal;del=order.delivery;grand=order.total;snap=order.items}
   else{order={id:"RKM-"+now.getTime().toString().slice(-6),date:now.toISOString(),customer:c,items:snap,
-    subtotal:sub,delivery:del,total:grand,payment:pay,status:"Received",location:locLink};orders.push(order)}
-  save("rkm_orders",orders);
+    subtotal:sub,delivery:del,total:grand,payment:pay,status:"Order Mila",location:locLink}}
+  upsertLocal(order);save("rkm_orders",localOrders);refreshOrders();
+  writeOrderRemote(order);
   var msg=orderText(c,snap,sub,del,grand,pay,note);
   cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();showTab("orders");
   var url="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg);
   if(link){link.href=url;return true}
   location.href=url;return false}
-var STATUS_GU={"Received":"મળ્યો (Received)","Confirm":"કન્ફર્મ (Confirm)","Packed":"પેક થયો (Packed)","Out for delivery":"ડિલિવરી પર નીકળ્યો (Out for delivery)","Delivered":"મળી ગયો (Delivered)"};
+var STATUS_GU={"Order Mila":"ઓર્ડર મળ્યો (Order Mila)","Received":"મળ્યો (Received)","Confirm":"કન્ફર્મ (Confirm)","Packed":"પેક થયો (Packed)","Out for delivery":"ડિલિવરી પર નીકળ્યો (Out for delivery)","Delivered":"મળી ગયો (Delivered)"};
 function orderHtml(o,admin){var d=new Date(o.date);
   return '<div class="order"><b>'+esc(o.id)+"</b> • "+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+
   ' <span class="status">'+esc(STATUS_GU[o.status]||o.status)+"</span>"+
@@ -618,8 +634,10 @@ function printOrders(mode){var list,label;
 function printOneOrder(id){for(var i=0;i<orders.length;i++)
   if(orders[i].id===id){doPrint("ઓર્ડર (Order) "+id,[orders[i]]);return}}
 function extraPartsBox(){return '<div class="extrabox">જો તમને આ સિવાય બીજા કોઈ પાર્ટ્સની જરૂર હોય આ ઓર્ડર સાથે, તો આ WhatsApp નંબર પર તમારા પ્રોડક્ટની વિગત મોકલીને કે ફોન કરીને પૂછી શકો છો અને અલગથી તમારી આઇટમ ઉમેરાવી શકો છો.<span class="hi">अगर आपको इसके अलावा कोई और पार्ट्स चाहिए इस ऑर्डर के साथ, तो इस WhatsApp नंबर पर अपने प्रोडक्ट की जानकारी भेजकर या फोन करके पूछ सकते हैं और अलग से अपना आइटम जुड़वा सकते हैं.</span><span class="ph">📞 <a href="tel:+918128146802">81281 46802</a></span><a class="wabtn" href="https://wa.me/918128146802">WhatsApp par message karo</a></div>'}
-function renderMyOrders(){document.getElementById("myOrders").innerHTML=orders.length?
-  orders.slice().reverse().map(function(o,i){return orderHtml(o,false)+(i===0?extraPartsBox():"")}).join("")
+function renderMyOrders(){var mine=customer&&customer.mobile?
+  orders.filter(function(o){return o.customer&&String(o.customer.mobile)===String(customer.mobile)}):localOrders;
+  document.getElementById("myOrders").innerHTML=mine.length?
+  mine.slice().reverse().map(function(o,i){return orderHtml(o,false)+(i===0?extraPartsBox():"")}).join("")
   :'<div class="empty">હજુ કોઈ ઓર્ડર નથી (No orders yet)</div>'}
 function showTab(t){document.getElementById("shopView").style.display=t==="shop"?"block":"none";
   document.getElementById("ordersView").style.display=t==="orders"?"block":"none";
@@ -632,13 +650,11 @@ function openAdmin(){var el=document.getElementById("adminPanel");
   ["banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
     document.getElementById(id).style.display="none"});
   el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
+  document.getElementById("adminLogin").style.display=adminOK?"none":"block";
+  document.getElementById("adminBody").style.display=adminOK?"block":"none";
   if(adminOK){showAdminSection("orders");renderAdmin()}}
-function changePin(){var v=document.getElementById("newPin").value.trim();
-if(!/^\d{4,8}$/.test(v)){btnFeedback("pinBtn","PIN 4-8 ank no rakho (PIN must be 4-8 digits)","PIN બદલો (Change PIN)");return}
-ADMIN_PIN=v;save("rkm_pin",v);document.getElementById("newPin").value="";
-btnFeedback("pinBtn","✅ PIN badlai gayo (PIN Changed)","PIN બદલો (Change PIN)");}
 function clearTestData(){["rkm_orders","rkm_cart","rkm_customer","rkm_codes"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});
-orders=[];cart={};customer=null;codes={};removeArm={};currentCustMobile="";
+localOrders=[];remoteMine=[];refreshOrders();cart={};customer=null;codes={};removeArm={};currentCustMobile="";customerSyncMobile="";setBlockedUI(false);
 render();renderCart();renderMyOrders();renderAdmin();
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
 btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
@@ -647,17 +663,38 @@ function closeAdmin(){document.getElementById("adminPanel").classList.remove("op
     document.getElementById(id).style.display=""});
   renderBanners();showTab(adminReturnTab||"shop");
   document.getElementById("mainTabs").scrollIntoView({behavior:"smooth"})}
-function adminLogin(){if(document.getElementById("adminPin").value===ADMIN_PIN){adminOK=true;
+function adminLogin(){var email=document.getElementById("adminEmail").value.trim().toLowerCase(),
+    pass=document.getElementById("adminPass").value;
+  if(!fbAuth){btnFeedback("loginBtn","ઈન્ટરનેટ નથી, પછી પ્રયાસ કરો (No internet, try again)","લોગિન કરો (Login)");return}
+  if(ADMIN_EMAILS.indexOf(email)<0){btnFeedback("loginBtn","આ Admin email નથી (Not an admin email)","લોગિન કરો (Login)");return}
+  btnFeedback("loginBtn","લોગિન થાય છે... (Logging in...)","લોગિન કરો (Login)");
+  fbAuth.signInWithEmailAndPassword(email,pass).then(function(cred){
+    if(!cred||!cred.user||ADMIN_EMAILS.indexOf(String(cred.user.email||"").toLowerCase())<0){
+      if(fbAuth)fbAuth.signOut();
+      btnFeedback("loginBtn","આ Admin email નથી (Not an admin email)","લોગિન કરો (Login)");return}
+    adminOK=true;document.getElementById("adminPass").value="";
     document.getElementById("adminLogin").style.display="none";
     document.getElementById("adminBody").style.display="block";
-    showAdminSection("orders");renderAdmin()}
-  else btnFeedback("loginBtn","PIN ખોટો છે, ફરી નાખો (Wrong PIN, try again)","ખોલો (Open)")}
+    startAdminListeners();showAdminSection("orders");renderAdmin();
+    if(!metaExists)saveMeta();
+  }).catch(function(){
+    btnFeedback("loginBtn","Email કે password ખોટો છે (Wrong email or password)","લોગિન કરો (Login)")})}
+function adminSignOut(){adminOK=false;remoteAll=null;remoteCustomers=[];
+  if(unsubAdminOrders){unsubAdminOrders();unsubAdminOrders=null}
+  if(unsubAdminCust){unsubAdminCust();unsubAdminCust=null}
+  refreshOrders();
+  document.getElementById("adminBody").style.display="none";
+  document.getElementById("adminLogin").style.display="block";
+  var done=function(){customerSyncMobile="";if(customer&&customer.mobile)syncCustomer(customer)};
+  if(fbAuth)fbAuth.signOut().then(done).catch(done);else done();
+  closeAdmin()}
 function btnFeedback(id,msg,orig){var b=document.getElementById(id);if(!b)return;
   b.textContent=msg;setTimeout(function(){b.textContent=orig},3000)}
 function showAdminSection(name){adminSection=name;
   ["orders","customers","rates","add","notice","settings"].forEach(function(s){
     document.getElementById("sec-"+s).className="adminsec"+(s===name?" on":"");
     document.getElementById("admBtn-"+s).className=s===name?"on":""});
+  if(adminOK)renderAdmin();
   if(name==="customers")renderCustomers()}
 function removeOrder(id,btn){
   if(!removeArm[id]){removeArm[id]=true;
@@ -666,14 +703,21 @@ function removeOrder(id,btn){
         btn.textContent="🗑 ઓર્ડર કાઢો (Remove Order)"}},4000)}
     return}
   delete removeArm[id];
-  for(var i=0;i<orders.length;i++){if(orders[i].id===id){orders.splice(i,1);break}}
-  save("rkm_orders",orders);renderAdmin();renderMyOrders();renderCart();
+  for(var i=0;i<localOrders.length;i++){if(localOrders[i].id===id){localOrders.splice(i,1);break}}
+  remoteMine=remoteMine.filter(function(o){return o.id!==id});
+  if(remoteAll)remoteAll=remoteAll.filter(function(o){return o.id!==id});
+  if(fbDb)fbDb.collection("orders").doc(id).delete().catch(function(){});
+  save("rkm_orders",localOrders);refreshOrders();renderAdmin();renderMyOrders();renderCart();
   if(currentCustMobile)showCustomer(currentCustMobile)}
 function knownCustomers(){var map={};
-  Object.keys(codes).forEach(function(m){map[m]={mobile:m,code:codes[m],name:"",garage:"",address:""}});
+  Object.keys(codes).forEach(function(m){map[m]={mobile:m,code:codes[m],name:"",garage:"",address:"",blocked:false}});
   orders.forEach(function(o){if(o.customer&&o.customer.mobile){var m=String(o.customer.mobile);
-    map[m]={mobile:m,code:o.customer.code||codes[m]||"",name:o.customer.name||"",
-      garage:o.customer.garage||"",address:o.customer.address||""}}});
+    var prev=map[m]||{};
+    map[m]={mobile:m,code:o.customer.code||codes[m]||prev.code||"",name:o.customer.name||prev.name||"",
+      garage:o.customer.garage||prev.garage||"",address:o.customer.address||prev.address||"",blocked:!!prev.blocked}}});
+  remoteCustomers.forEach(function(c){if(!c||!c.mobile)return;var m=String(c.mobile),prev=map[m]||{};
+    map[m]={mobile:m,code:c.code||prev.code||"",name:c.name||prev.name||"",
+      garage:c.garage||prev.garage||"",address:c.address||prev.address||"",blocked:!!c.blocked}});
   return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){
     return String(a.code||"9999").localeCompare(String(b.code||"9999"))||
       String(a.mobile).localeCompare(String(b.mobile))})}
@@ -705,8 +749,11 @@ function showCustomer(mobile){var list=knownCustomers(),c=null,i;
     '<div class="line"><span>ગેરેજ (Garage)</span><b>'+esc(c.garage||"—")+"</b></div>"+
     '<div class="line"><span>મોબાઈલ (Mobile)</span><b>'+esc(c.mobile)+"</b></div>"+
     '<div class="line"><span>સરનામું (Address)</span><b>'+esc(c.address||"—")+"</b></div>"+
+    '<div class="line"><span>સ્થિતિ (Status)</span><b>'+(c.blocked?"⛔ બ્લોક (Blocked)":"✅ ચાલુ (Active)")+"</b></div>"+
     '<div class="line total"><span>કુલ ઓર્ડર (Total Orders): '+mine.length+
-      '</span><b>'+money(total)+"</b></div></div>"+
+      '</span><b>'+money(total)+"</b></div>"+
+    '<button class="btn '+(c.blocked?"":"white")+'" onclick="toggleBlock(\''+esc(c.mobile)+'\')">'+
+      (c.blocked?"✅ બ્લોક ખોલો (Unblock Customer)":"⛔ ગ્રાહક બ્લોક કરો (Block Customer)")+"</button></div>"+
     (mine.length?mine.map(function(o){return orderHtml(o,true)}).join("")
       :'<div class="empty">આ ગ્રાહકનો કોઈ ઓર્ડર નથી (No orders from this customer)</div>')}
 function renderCustomers(){var list=knownCustomers(),el=document.getElementById("custList");
@@ -714,13 +761,15 @@ function renderCustomers(){var list=knownCustomers(),el=document.getElementById(
   el.innerHTML=list.length?list.map(function(c){
     return '<button class="custrow" onclick="showCustomer(\''+esc(c.mobile)+'\')">'+
       "<b>કોડ (Code) "+esc(c.code||"—")+"</b> • "+esc(c.name||"—")+"<br>"+
-      esc(c.garage||"—")+" • 📱 "+esc(c.mobile)+"</button>"}).join("")
+      esc(c.garage||"—")+" • 📱 "+esc(c.mobile)+(c.blocked?"<br>⛔ બ્લોક (Blocked)":"")+"</button>"}).join("")
     :'<div class="empty">હજુ કોઈ ગ્રાહક નથી (No customers yet)</div>'}
 function renderAdmin(){if(!adminOK)return;
+  var who=document.getElementById("adminWho");
+  if(who)who.innerHTML="Admin login: <b>"+esc(fbAuth&&fbAuth.currentUser?fbAuth.currentUser.email:"")+"</b>";
   var today=new Date();today.setHours(0,0,0,0);
   var todays=orders.filter(function(o){return new Date(o.date)>=today});
   document.getElementById("stOrders").textContent=todays.length;
-  document.getElementById("stConfirm").textContent=todays.filter(function(o){return o.status!=="Received"}).length;
+  document.getElementById("stConfirm").textContent=todays.filter(function(o){return o.status!=="Received"&&o.status!=="Order Mila"}).length;
   document.getElementById("stSale").textContent=money(todays.reduce(function(s,o){return s+o.total},0));
   var days=Number(document.getElementById("orderRange").value),from=new Date(Date.now()-(days-1)*86400000);from.setHours(0,0,0,0);
   var list=orders.filter(function(o){return new Date(o.date)>=from}).slice().reverse();
@@ -736,27 +785,184 @@ function renderAdmin(){if(!adminOK)return;
       '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(isOOS(p,v)?"checked":"")+
       ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>"}).join("")}).join("");renderCustomers()}
 function setRate(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].rate=Number(val);
-  save("rkm_overrides",overrides);render();renderCart()}
+  save("rkm_overrides",overrides);render();renderCart();saveMeta()}
 function setOOS(id,label,val){var k=vkey(id,label);overrides[k]=overrides[k]||{};overrides[k].oos=!!val;
-  save("rkm_overrides",overrides);render()}
+  save("rkm_overrides",overrides);render();saveMeta()}
 function setStatus(id,status){orders.forEach(function(o){if(o.id===id)o.status=status});
-  save("rkm_orders",orders);renderAdmin();renderMyOrders();renderCart();
+  localOrders.forEach(function(o){if(o.id===id)o.status=status});
+  if(fbDb)fbDb.collection("orders").doc(id).update({status:status}).catch(function(){});
+  save("rkm_orders",localOrders);renderAdmin();renderMyOrders();renderCart();
   if(currentCustMobile)showCustomer(currentCustMobile)}
-function saveNotice(){save("rkm_notice",document.getElementById("noticeText").value.trim());renderBanners();
+function saveNotice(){save("rkm_notice",document.getElementById("noticeText").value.trim());renderBanners();saveMeta();
   btnFeedback("noticeBtn","✅ નોટિસ સેવ થઈ (Notice saved)","નોટિસ સેવ કરો (Save Notice)")}
 function saveBanners(){var lines=document.getElementById("bannerText").value.split("\n").map(function(s){return s.trim()}).filter(Boolean);
-  if(lines.length)save("rkm_banners",lines);renderBanners();
+  if(lines.length)save("rkm_banners",lines);renderBanners();saveMeta();
   btnFeedback("bannerBtn","✅ બેનર સેવ થયા (Banners saved)","બેનર સેવ કરો (Save Banners)")}
+function finishAddProduct(prod){added.push(prod);save("rkm_added",added);
+  render();renderAdmin();saveMeta();
+  var pf=document.getElementById("npPhoto");if(pf)pf.value="";
+  btnFeedback("addBtn","✅ પ્રોડક્ટ ઉમેરાઈ ગયું (Product added)","પ્રોડક્ટ ઉમેરો (Add)")}
 function addProduct(){var name=document.getElementById("npName").value.trim(),
     cat=document.getElementById("npCat").value.trim(),
     rate=Number(document.getElementById("npRate").value),min=Math.max(1,Number(document.getElementById("npMin").value)||1);
   if(!name||!cat||!(rate>0)){btnFeedback("addBtn","નામ, કેટેગરી અને રેટ ભરો (Fill name, category and rate)","પ્રોડક્ટ ઉમેરો (Add)");return}
-  added.push({id:"custom-"+Date.now(),cat:cat,name:name,
+  var img=document.getElementById("npImg").value.trim();
+  if(!img){var same=products().filter(function(x){return x.cat===cat&&x.img});
+    if(same.length)img=same[0].img}
+  var prod={id:"custom-"+Date.now(),cat:cat,name:name,
     vehicle:document.getElementById("npVehicle").value.trim(),brand:document.getElementById("npBrand").value.trim(),
-    img:document.getElementById("npImg").value.trim(),min:min,pack:1,sort:90,variants:[{label:"",rate:rate}]});
-  save("rkm_added",added);render();renderAdmin();
-  btnFeedback("addBtn","✅ પ્રોડક્ટ ઉમેરાઈ ગયું (Product added)","પ્રોડક્ટ ઉમેરો (Add)")}
-renderBanners();render();renderCart();renderMyOrders();
+    img:img,min:min,pack:1,sort:90,variants:[{label:"",rate:rate}]};
+  var pf=document.getElementById("npPhoto"),file=pf&&pf.files&&pf.files[0];
+  if(!file||typeof FileReader==="undefined"){finishAddProduct(prod);return}
+  var reader=new FileReader();
+  reader.onload=function(){var im=new Image();
+    im.onload=function(){try{
+        var scale=Math.min(1,360/Math.max(im.width,im.height));
+        var cv=document.createElement("canvas");
+        cv.width=Math.max(1,Math.round(im.width*scale));cv.height=Math.max(1,Math.round(im.height*scale));
+        cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+        prod.img=cv.toDataURL("image/jpeg",0.72);
+      }catch(e){}
+      finishAddProduct(prod)};
+    im.onerror=function(){finishAddProduct(prod)};
+    im.src=reader.result};
+  reader.onerror=function(){finishAddProduct(prod)};
+  reader.readAsDataURL(file)}
+
+/* ===== Firebase database sync (all non-blocking; offline = local cache) ===== */
+function isAdminEmail(e){return ADMIN_EMAILS.indexOf(String(e||"").toLowerCase())>=0}
+function upsertLocal(order){for(var i=0;i<localOrders.length;i++)
+  if(localOrders[i].id===order.id){localOrders[i]=order;return}
+  localOrders.push(order)}
+function refreshOrders(){var map={};
+  localOrders.forEach(function(o){if(o&&o.id)map[o.id]=o});
+  (remoteAll!==null?remoteAll:remoteMine).forEach(function(o){if(o&&o.id)map[o.id]=o});
+  orders=Object.keys(map).map(function(k){return map[k]})
+    .sort(function(a,b){return new Date(a.date)-new Date(b.date)})}
+function docToOrder(doc){var d=doc.data()||{};
+  var date=d.date||(d.createdAt&&d.createdAt.toDate?d.createdAt.toDate().toISOString():(d.dateStr||new Date().toISOString()));
+  var cust=d.customer||{code:d.code||"",name:d.name||"",garage:d.garage||"",mobile:d.mobile||"",address:d.address||""};
+  if(!cust.mobile&&d.mobile)cust.mobile=d.mobile;
+  return{id:doc.id,date:date,customer:cust,items:d.items||[],subtotal:Number(d.subtotal)||0,
+    delivery:Number(d.delivery)||0,total:Number(d.total)||0,payment:d.payment||"COD",
+    status:d.status||"Order Mila",location:d.location||""}}
+function dateStrOf(d){var m=("0"+(d.getMonth()+1)).slice(-2),day=("0"+d.getDate()).slice(-2);
+  return d.getFullYear()+"-"+m+"-"+day}
+function writeOrderRemote(order){if(!fbDb||!order)return;
+  var c=order.customer||{},now=new Date(order.date);
+  var payload={id:order.id,code:c.code||"",name:c.name||"",garage:c.garage||"",
+    mobile:String(c.mobile||""),address:c.address||"",location:order.location||"",
+    customer:{code:c.code||"",name:c.name||"",garage:c.garage||"",mobile:String(c.mobile||""),address:c.address||""},
+    items:order.items,subtotal:order.subtotal,delivery:order.delivery,total:order.total,
+    payment:order.payment,status:order.status,date:order.date,dateStr:dateStrOf(now)};
+  try{payload.createdAt=firebase.firestore.FieldValue.serverTimestamp()}catch(e){}
+  fbDb.collection("orders").doc(order.id).set(payload,{merge:true}).catch(function(){})}
+function setBlockedUI(b){customerBlocked=!!b;var box=document.getElementById("blockedBox");if(!box)return;
+  if(customerBlocked){box.innerHTML="🙏 માફ કરશો, તમારું એકાઉન્ટ અત્યારે બંધ છે. ઓર્ડર માટે દુકાન પર ફોન કરો: <b>81281 46802</b>.<br>(Sorry, your account is currently blocked. Please call the shop to order: 81281 46802.)";
+    box.style.display="block"}
+  else{box.style.display="none";box.innerHTML=""}}
+function applyMeta(d){if(!d)return;metaExists=true;
+  if(d.rates)Object.keys(d.rates).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].rate=Number(d.rates[k])});
+  if(d.stock)Object.keys(d.stock).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].oos=!!d.stock[k]});
+  save("rkm_overrides",overrides);
+  if(typeof d.notice==="string")save("rkm_notice",d.notice);
+  if(d.banners&&d.banners.length)save("rkm_banners",d.banners);
+  if(d.products&&d.products.length){var seen={};
+    added.forEach(function(p){seen[p.id]=p});
+    d.products.forEach(function(p){if(p&&p.id)seen[p.id]=p});
+    added=Object.keys(seen).map(function(k){return seen[k]});save("rkm_added",added)}
+  renderBanners();render();renderCart()}
+function saveMeta(){if(!fbDb||!adminOK)return;
+  var rates={},stock={};
+  Object.keys(overrides).forEach(function(k){var o=overrides[k]||{};
+    if(o.rate!=null)rates[k]=Number(o.rate);stock[k]=!!o.oos});
+  fbDb.collection("meta").doc("settings").set({rates:rates,stock:stock,
+    notice:load("rkm_notice",""),banners:load("rkm_banners",DEFAULT_BANNERS),
+    products:added}).then(function(){metaExists=true}).catch(function(){})}
+function startMyOrders(mobile){if(!fbDb)return;
+  if(unsubMine){unsubMine();unsubMine=null}
+  unsubMine=fbDb.collection("orders").where("mobile","==",String(mobile)).onSnapshot(function(snap){
+    remoteMine=snap.docs.map(docToOrder);refreshOrders();renderMyOrders();renderCart();
+  },function(){})}
+function startAdminListeners(){if(!fbDb||!adminOK)return;
+  if(!unsubAdminOrders)unsubAdminOrders=fbDb.collection("orders").onSnapshot(function(snap){
+    remoteAll=snap.docs.map(docToOrder);refreshOrders();
+    if(adminOK){renderAdmin();renderMyOrders()}
+  },function(){});
+  if(!unsubAdminCust)unsubAdminCust=fbDb.collection("customers").onSnapshot(function(snap){
+    remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
+    if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
+  },function(){})}
+function toggleBlock(mobile){var list=knownCustomers(),c=null,i;
+  for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
+  if(!c)return;var nb=!c.blocked;
+  remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
+  remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
+    address:c.address||"",blocked:nb});
+  if(fbDb)fbDb.collection("customers").doc(String(mobile)).set({mobile:String(mobile),
+    code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",blocked:nb},
+    {merge:true}).catch(function(){});
+  renderCustomers();showCustomer(mobile)}
+function afterCustomerAuth(c){var mobile=String(c.mobile);
+  startMyOrders(mobile);
+  if(unsubCustDoc){unsubCustDoc();unsubCustDoc=null}
+  var ref=fbDb.collection("customers").doc(mobile);
+  unsubCustDoc=ref.onSnapshot(function(doc){
+    if(doc.exists){var d=doc.data()||{};setBlockedUI(!!d.blocked);
+      if(d.code&&customer&&String(customer.mobile)===mobile&&customer.code!==d.code){
+        customer.code=d.code;codes[mobile]=d.code;save("rkm_codes",codes);
+        save("rkm_customer",customer);renderCustomer()}}
+  },function(){});
+  ref.get().then(function(doc){
+    if(doc.exists){var d=doc.data()||{};
+      if(d.code){codes[mobile]=d.code;save("rkm_codes",codes);
+        if(customer&&String(customer.mobile)===mobile){customer.code=d.code;save("rkm_customer",customer);renderCustomer()}}
+      setBlockedUI(!!d.blocked);
+      ref.set({mobile:mobile,code:d.code||codes[mobile]||"",name:c.name,garage:c.garage,
+        address:c.address,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
+      return}
+    var counterRef=fbDb.collection("counters").doc("customerCode");
+    return fbDb.runTransaction(function(tx){return tx.get(counterRef).then(function(snap){
+      var n=((snap.exists&&snap.data().value)||0)+1;
+      tx.set(counterRef,{value:n},{merge:true});return n})}).then(function(n){
+      var code=("000"+n).slice(-4);if(n>9999)code=String(n);
+      codes[mobile]=code;save("rkm_codes",codes);
+      if(customer&&String(customer.mobile)===mobile){customer.code=code;save("rkm_customer",customer);renderCustomer()}
+      return ref.set({mobile:mobile,code:code,name:c.name,garage:c.garage,address:c.address,
+        blocked:false,approved:true,updatedAt:new Date().toISOString()},{merge:true});
+    });
+  }).catch(function(){})}
+function syncCustomer(c){if(!fbAuth||!fbDb||!c||!c.mobile)return;
+  if(adminOK)return;
+  var cur=fbAuth.currentUser;
+  if(cur&&isAdminEmail(cur.email))return;
+  var mobile=String(c.mobile),email=mobile+"@rkm.customer",pass="rkm-"+mobile;
+  if(customerSyncMobile===mobile&&cur&&String(cur.email||"").toLowerCase()===email)return;
+  customerSyncMobile=mobile;
+  fbAuth.signInWithEmailAndPassword(email,pass)
+    .then(function(){afterCustomerAuth(c)})
+    .catch(function(){fbAuth.createUserWithEmailAndPassword(email,pass)
+      .then(function(){afterCustomerAuth(c)})
+      .catch(function(){customerSyncMobile=""})})}
+function initFirebase(){if(typeof firebase==="undefined")return;
+  try{
+    if(!firebase.apps||!firebase.apps.length)firebase.initializeApp(FB_CONFIG);
+    fbAuth=firebase.auth();fbDb=firebase.firestore();
+  }catch(e){fbAuth=null;fbDb=null;return}
+  fbDb.collection("meta").doc("settings").onSnapshot(function(doc){
+    if(doc.exists)applyMeta(doc.data());
+  },function(){});
+  fbAuth.onAuthStateChanged(function(user){
+    if(user&&isAdminEmail(user.email)){adminOK=true;startAdminListeners();
+      if(!metaExists){fbDb.collection("meta").doc("settings").get().then(function(doc){
+        if(!doc.exists)saveMeta()}).catch(function(){})}}
+    else if(!user){adminOK=false}
+    else if(customer&&customer.mobile&&!adminOK)syncCustomer(customer);
+  });
+  if(customer&&customer.mobile)syncCustomer(customer)}
+
+refreshOrders();renderBanners();render();renderCart();renderMyOrders();
+initFirebase();
 if(!customer||!customer.mobile)openDetailsForm();
 </script>
 
