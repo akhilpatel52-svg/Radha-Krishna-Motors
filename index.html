@@ -179,8 +179,8 @@ body>*:not(#printArea){display:none!important}
 <body>
 <header>
   <div class="headrow">
-    <div><h1>Radha Krishna Motors</h1><p>ટુ-વ્હીલર ઓટો પાર્ટ્સ • Two-Wheeler Auto Parts • Sanand, Ahmedabad</p></div>
-    <button class="adminbtn" onclick="openAdmin()">Admin</button>
+    <div><h1 id="shopTitle" onclick="titleTap()">Radha Krishna Motors</h1><p>ટુ-વ્હીલર ઓટો પાર્ટ્સ • Two-Wheeler Auto Parts • Sanand, Ahmedabad</p></div>
+    <button class="adminbtn" id="adminBtn" onclick="openAdmin()" style="display:none">Admin</button>
   </div>
 </header>
 <div class="custoverlay" id="custOverlay">
@@ -263,7 +263,7 @@ body>*:not(#printArea){display:none!important}
     <h2>Admin Panel</h2>
     <div id="adminLogin">
       <label>Admin Email</label>
-      <input id="adminEmail" type="email" placeholder="radhakrishnamotors52@gmail.com" autocomplete="username">
+      <input id="adminEmail" type="email" placeholder="Enter your mail" autocomplete="username">
       <label>Password</label>
       <input id="adminPass" type="password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()">
       <button class="btn" id="loginBtn" onclick="adminLogin()">લોગિન કરો (Login)</button>
@@ -430,6 +430,16 @@ var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("r
     localOrders=load("rkm_orders",[]), orders=[], customer=load("rkm_customer",null), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
 var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1;
+var adminRevealed=false, titleTaps=0, titleTapTimer=null;
+function savedAdminEmail(){try{return localStorage.getItem("rkmAdminEmail")||""}catch(e){return ""}}
+function rememberAdminEmail(email){try{localStorage.setItem("rkmAdminEmail",String(email||"").toLowerCase())}catch(e){}
+  updateAdminVisibility()}
+function updateAdminVisibility(){var b=document.getElementById("adminBtn");if(!b)return;
+  b.style.display=(adminRevealed||adminOK||savedAdminEmail())?"":"none"}
+function titleTap(){titleTaps++;
+  if(titleTapTimer)clearTimeout(titleTapTimer);
+  titleTapTimer=setTimeout(function(){titleTaps=0},2000);
+  if(titleTaps>=5){titleTaps=0;adminRevealed=true;updateAdminVisibility();openAdmin()}}
 /* Firebase state */
 var FB_CONFIG={apiKey:"AIzaSyDBsxyC6om-7FPwVj1rGYK-zZuIrssMxMs",authDomain:"radha-krishna-motors.firebaseapp.com",projectId:"radha-krishna-motors",storageBucket:"radha-krishna-motors.firebasestorage.app",messagingSenderId:"767959085142",appId:"1:767959085142:web:607febd1485d4836250bf7"};
 var ADMIN_EMAILS=["radhakrishnamotors52@gmail.com","jadugar-admin@radhakrishnamotors.in"];
@@ -701,6 +711,7 @@ function openAdmin(){var el=document.getElementById("adminPanel");
   ["banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
     document.getElementById(id).style.display="none"});
   el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
+  document.getElementById("adminEmail").value=savedAdminEmail();
   document.getElementById("adminLogin").style.display=adminOK?"none":"block";
   document.getElementById("adminBody").style.display=adminOK?"block":"none";
   if(adminOK){showAdminSection("orders");renderAdmin()}}
@@ -724,7 +735,7 @@ function adminLogin(){var email=document.getElementById("adminEmail").value.trim
     if(!cred||!cred.user||ADMIN_EMAILS.indexOf(String(cred.user.email||"").toLowerCase())<0){
       if(fbAuth)fbAuth.signOut();
       btnFeedback("loginBtn","આ Admin email નથી (Not an admin email)","લોગિન કરો (Login)");return}
-    adminOK=true;document.getElementById("adminPass").value="";
+    adminOK=true;rememberAdminEmail(cred.user.email);document.getElementById("adminPass").value="";
     document.getElementById("adminLogin").style.display="none";
     document.getElementById("adminBody").style.display="block";
     startAdminListeners();showAdminSection("orders");renderAdmin();
@@ -737,6 +748,8 @@ function adminSignOut(){adminOK=false;remoteAll=null;remoteCustomers=[];
   refreshOrders();
   document.getElementById("adminBody").style.display="none";
   document.getElementById("adminLogin").style.display="block";
+  document.getElementById("adminEmail").value=savedAdminEmail();
+  updateAdminVisibility();
   var done=function(){customerSyncMobile="";if(customer&&customer.mobile)syncCustomer(customer)};
   if(fbAuth)fbAuth.signOut().then(done).catch(done);else done();
   closeAdmin()}
@@ -1009,14 +1022,15 @@ function initFirebase(){if(typeof firebase==="undefined")return;
     if(doc.exists)applyMeta(doc.data());
   },function(){});
   fbAuth.onAuthStateChanged(function(user){
-    if(user&&isAdminEmail(user.email)){adminOK=true;startAdminListeners();
+    if(user&&isAdminEmail(user.email)){adminOK=true;rememberAdminEmail(user.email);startAdminListeners();
       if(!metaExists){fbDb.collection("meta").doc("settings").get().then(function(doc){
         if(!doc.exists)saveMeta()}).catch(function(){})}}
-    else if(!user){adminOK=false}
+    else if(!user){adminOK=false;updateAdminVisibility()}
     else if(customer&&customer.mobile&&!adminOK)syncCustomer(customer);
   });
   if(customer&&customer.mobile)syncCustomer(customer)}
 
+updateAdminVisibility();
 refreshOrders();renderBanners();render();renderCart();renderMyOrders();
 initFirebase();
 if(!customer||!customer.mobile)openDetailsForm();
