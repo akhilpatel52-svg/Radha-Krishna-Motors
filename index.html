@@ -80,15 +80,18 @@ header p{font-size:13px;opacity:.95}
 .panel h2{font-size:19px;margin-bottom:8px}
 .line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .line b{color:#000;white-space:nowrap}
-#cartItems .line,#cartSummary .line{color:#000;font-weight:800;font-size:15px}
-#cartItems .line b,#cartSummary .line b{color:#000;font-weight:800}
-#cartItems .empty{color:#000;font-weight:800}
+#cartItems .line,#cartSummary .line{color:#000;font-weight:600;font-size:15px}
+#cartItems .line b{color:#000;font-weight:600}
+#cartSummary .line b{color:#000;font-weight:700}
+#cartSummary .line.total,#cartSummary .line.total b{font-weight:800}
+#cartItems .empty{color:#000;font-weight:600}
 .cartline{align-items:center}
 .cright{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .cstep{display:flex;align-items:center;background:var(--soft);border:1.5px solid var(--red);border-radius:12px;overflow:hidden}
-.cstep button{width:38px;height:38px;border:0;background:var(--red);color:#000;font-size:20px;font-weight:800;font-family:inherit;cursor:pointer}
-.cstep b{min-width:46px;text-align:center;color:#000;font-weight:800;font-size:15px}
-.ctotal{color:#000;font-weight:800;font-size:16px;white-space:nowrap}
+.cstep button{width:38px;height:38px;border:0;background:var(--red);color:#000;font-size:20px;font-weight:700;font-family:inherit;cursor:pointer}
+.cstep b{min-width:46px;text-align:center;color:#000;font-weight:600;font-size:15px}
+.ctotal{color:#000;font-weight:700;font-size:16px;white-space:nowrap}
+.emptycartbtn{display:block;width:100%;background:#fff;color:#111;border:2px solid #57b368;border-radius:13px;padding:12px;font-size:15px;font-weight:700;font-family:inherit;margin-top:10px;cursor:pointer}
 .total{font-size:19px;font-weight:800}
 .hint{background:var(--soft);border-radius:10px;padding:9px 11px;font-size:13px;margin:8px 0}
 label{display:block;font-weight:700;margin:11px 0 5px;font-size:14px}
@@ -273,6 +276,7 @@ body>*:not(#printArea){display:none!important}
     <h2>🛒 કાર્ટ (Cart)</h2>
     <div id="cartItems"></div>
     <div id="cartSummary"></div>
+    <div id="emptyCartBox"></div>
 
     <h2 style="margin-top:18px">તમારી વિગત (Your Details)</h2>
     <div id="custSaved" class="hint" style="display:none"></div>
@@ -585,13 +589,21 @@ function render(){renderCats();renderCatGrid();
       (gated?"":'<div class="minq">ઓછામાં ઓછા (Min): '+p.min+" nos</div>")+action+"</div></div>"}).join("");
   renderCartBar()}
 function pickVar(id,i){selVar[id]=i;render()}
-function changeQty(id,label,dir){if(isApprovalGated()){updateApprovalUI();return}var p=findP(id);if(!p)return;var k=vkey(id,label),q=cart[k]||0;
+function changeQty(id,label,dir){if(isApprovalGated()){updateApprovalUI();return}var p=findP(id);if(!p)return;emptyCartArm=false;var k=vkey(id,label),q=cart[k]||0;
   q=dir>0?q+p.min:q-p.min;if(q<p.min)delete cart[k];else cart[k]=q;save("rkm_cart",cart);render();renderCart()}
 function renderCartBar(){var n=cartEntries().reduce(function(s,e){return s+e.qty},0);
   document.getElementById("cartBar").textContent="🛒 કાર્ટ જુઓ (View Cart) — "+n+" nos"+(isApprovalGated()?"":" • "+money(cartSubtotal()))}
 function toggleCart(){var el=document.getElementById("cartPanel");el.classList.toggle("open");
   if(el.classList.contains("open")){renderCart();el.scrollIntoView({behavior:"smooth"})}}
 function payMode(){var r=document.querySelector('input[name="pay"]:checked');return r?r.value:"COD"}
+var emptyCartArm=false;
+function renderEmptyCartBtn(es){var box=document.getElementById("emptyCartBox");if(!box)return;
+  if(!es.length){emptyCartArm=false;box.innerHTML="";return}
+  box.innerHTML='<button class="emptycartbtn" onclick="emptyCart()">'+(emptyCartArm?"⚠️ ફરી દબાવો (Tap again to empty)":"🗑 કાર્ટ ખાલી કરો (Empty Cart)")+"</button>"}
+function emptyCart(){if(!cartEntries().length)return;
+  if(!emptyCartArm){emptyCartArm=true;renderEmptyCartBtn(cartEntries());
+    setTimeout(function(){if(emptyCartArm){emptyCartArm=false;renderEmptyCartBtn(cartEntries())}},4000);return}
+  emptyCartArm=false;cart={};save("rkm_cart",cart);render();renderCart()}
 function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del;
   if(isApprovalGated()){
     document.getElementById("cartItems").innerHTML=es.length?es.map(function(e){
@@ -601,6 +613,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
     document.getElementById("cartSummary").innerHTML=customerBlocked?'<div class="hint"><b>તમારું એકાઉન્ટ અત્યારે બંધ છે. રેટ અને ઓર્ડર બંધ છે.</b><br>(Your account is currently blocked. Rates and ordering are closed.)</div>':'<div class="hint"><b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)</div>';
     document.getElementById("upiBox").innerHTML="";
     document.getElementById("addToPrev").innerHTML="";
+    renderEmptyCartBtn(es);
     renderCustomer();renderCartBar();return}
   document.getElementById("cartItems").innerHTML=es.length?es.map(function(e){
     return '<div class="line cartline"><span>'+esc(itemName(e.p,e.v))+"<br>"+e.qty+" nos × "+money(rateOf(e.p,e.v))+((e.p.pack||1)>1?" / "+e.p.pack+" nos":"")+"</span>"+
@@ -616,6 +629,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
     '<div class="line"><span>ડિલિવરી ચાર્જ (Delivery)</span><b>'+(del===0&&sub>0?"FREE":money(del))+"</b></div>"+
     '<div class="line total"><span>ચૂકવવાના (Grand Total)</span><b>'+money(grand)+"</b></div>"+
     (hint?'<div class="hint">'+hint+"</div>":"");
+  renderEmptyCartBtn(es);
   document.getElementById("upiBox").innerHTML=payMode()==="UPI Prepaid"&&grand>0?
     '<div class="hint">UPI પર <b>'+money(grand)+'</b> મોકલો: <b>'+OWNER_UPI+'</b> (81281 46802)<br>'+
     '<a class="btn" href="upi://pay?pa='+OWNER_UPI+'&pn=Radha%20Krishna%20Motors&am='+grand+'&cu=INR">📱 UPI એપથી પેમેન્ટ કરો (Pay via UPI App)</a>'+
