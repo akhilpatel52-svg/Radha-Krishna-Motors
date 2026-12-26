@@ -85,6 +85,11 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .tabs button.on{background:var(--red);color:#111}
 .deliveryline{text-align:center;font-weight:800;font-size:17px;line-height:1.45;color:#000;background:#388e3c;border-radius:14px;padding:12px 14px;margin:2px 0 10px}
 .deliveryline span{display:block;font-size:14px;font-weight:800;margin-top:2px}
+.extrabox{text-align:center;font-weight:800;font-size:16px;line-height:1.55;color:#000;background:#388e3c;border-radius:14px;padding:14px;margin:12px 0}
+.extrabox .hi{display:block;font-size:15px;font-weight:800;margin-top:8px}
+.extrabox .ph{display:block;margin-top:10px;font-size:19px}
+.extrabox .ph a{color:#000;font-weight:800;text-decoration:underline}
+.extrabox .wabtn{display:block;background:#1da851;color:#fff;border:2px solid #fff;border-radius:13px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;margin-top:12px}
 .order{border:1px solid var(--line);border-radius:13px;padding:11px;margin:9px 0;font-size:14px}
 .status{display:inline-block;background:var(--red);color:#111;border-radius:14px;padding:3px 10px;font-size:12px;font-weight:800}
 .steps{font-size:12px;color:var(--grey);margin-top:6px;line-height:1.6}
@@ -522,7 +527,7 @@ function placeOrder(addToPrev,link){var es=cartEntries();if(!es.length){alert("�
     subtotal:sub,delivery:del,total:grand,payment:pay,status:"Received",location:locLink};orders.push(order)}
   save("rkm_orders",orders);
   var msg=orderText(c,snap,sub,del,grand,pay,note);
-  cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();
+  cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();showTab("orders");
   var url="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg);
   if(link){link.href=url;return true}
   location.href=url;return false}
@@ -572,8 +577,9 @@ function printOrders(mode){var list,label;
   doPrint(label,list)}
 function printOneOrder(id){for(var i=0;i<orders.length;i++)
   if(orders[i].id===id){doPrint("ઓર્ડર (Order) "+id,[orders[i]]);return}}
+function extraPartsBox(){return '<div class="extrabox">જો તમને આ સિવાય બીજા કોઈ પાર્ટ્સની જરૂર હોય આ ઓર્ડર સાથે, તો આ WhatsApp નંબર પર તમારા પ્રોડક્ટની વિગત મોકલીને કે ફોન કરીને પૂછી શકો છો અને અલગથી તમારી આઇટમ ઉમેરાવી શકો છો.<span class="hi">अगर आपको इसके अलावा कोई और पार्ट्स चाहिए इस ऑर्डर के साथ, तो इस WhatsApp नंबर पर अपने प्रोडक्ट की जानकारी भेजकर या फोन करके पूछ सकते हैं और अलग से अपना आइटम जुड़वा सकते हैं.</span><span class="ph">📞 <a href="tel:+918128146802">81281 46802</a></span><a class="wabtn" href="https://wa.me/918128146802">WhatsApp par message karo</a></div>'}
 function renderMyOrders(){document.getElementById("myOrders").innerHTML=orders.length?
-  orders.slice().reverse().map(function(o){return orderHtml(o,false)}).join("")
+  orders.slice().reverse().map(function(o,i){return orderHtml(o,false)+(i===0?extraPartsBox():"")}).join("")
   :'<div class="empty">હજુ કોઈ ઓર્ડર નથી (No orders yet)</div>'}
 function showTab(t){document.getElementById("shopView").style.display=t==="shop"?"block":"none";
   document.getElementById("ordersView").style.display=t==="orders"?"block":"none";
