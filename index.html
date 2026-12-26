@@ -660,6 +660,8 @@ function saveCustomer(c){if(!codes[c.mobile]){var n=Object.keys(codes).length+1;
 function openDetailsForm(){if(customer){document.getElementById("dName").value=customer.name||"";
   document.getElementById("dGarage").value=customer.garage||"";document.getElementById("dMobile").value=customer.mobile||"";
   document.getElementById("dAddress").value=customer.address||""}
+  else{["dName","dGarage","dMobile","dAddress"].forEach(function(id){
+    document.getElementById(id).value=""})}
   document.getElementById("dError").style.display="none";
   document.getElementById("custOverlay").style.display="flex";
   if(document.body)document.body.style.overflow="hidden"}
@@ -672,7 +674,7 @@ function saveDetailsFirst(){var c={name:document.getElementById("dName").value.t
   if(!validCust(c)){document.getElementById("dError").style.display="block";return false}
   saveCustomer(c);closeDetailsForm();renderCustomer();renderCart();refreshProfileIfOpen();return true}
 function toggleEditCust(){openDetailsForm()}
-var profileEditing=false;
+var profileEditing=false,profileLogoutArm=false;
 function updateLoginButton(){var b=document.getElementById("custLoginBtn");if(!b)return;
   b.textContent=(customer&&customer.mobile)?"👤 Profile":"👤 લોગિન (Login)"}
 function profileStatus(){if(customerBlocked)return{key:"blocked",label:"⛔ Blocked"};
@@ -708,14 +710,42 @@ function renderProfile(){var body=document.getElementById("profileBody");if(!bod
   '<div class="profilestatus'+(st.key==="blocked"?" blocked":"")+'">'+st.label+'</div>'+
   (st.key==="pending"?'<a class="btn green" href="'+tellShopLink(customer)+'" target="_blank" rel="noopener">📲 દુકાનને જણાવો (Tell Shop on WhatsApp)</a>':"")+
   '<button class="btn white" onclick="editProfile()">✏️ વિગત બદલો (Edit Details)</button>'+
+  '<button class="btn white" onclick="customerLogout()">'+(profileLogoutArm?"⚠️ ફરી દબાવો (Tap again to Logout)":"🚪 લોગઆઉટ (Logout)")+'</button>'+
   '<button class="btn white" onclick="closeProfile()">✕ બંધ કરો (Close)</button>'}
-function openProfile(){profileEditing=false;renderProfile();
+function openProfile(){profileEditing=false;profileLogoutArm=false;renderProfile();
   document.getElementById("profileOverlay").style.display="flex";
   if(document.body)document.body.style.overflow="hidden"}
-function closeProfile(){profileEditing=false;
+function closeProfile(){profileEditing=false;profileLogoutArm=false;
   document.getElementById("profileOverlay").style.display="none";
   if(document.body)document.body.style.overflow=""}
-function editProfile(){profileEditing=true;renderProfile()}
+function editProfile(){profileEditing=true;profileLogoutArm=false;renderProfile()}
+/* Customer logout: clears only this device (details, cart, approval/blocked
+   cache) and the silent customer auth. Database record, code and approval
+   stay untouched, so the same mobile gets the same code + approval back on
+   re-login (ensureCustomerDoc). Admin login/session is never touched: if
+   the signed-in user is an admin, we do not sign out at all. */
+function customerLogout(){
+  if(!profileLogoutArm){profileLogoutArm=true;renderProfile();
+    setTimeout(function(){if(profileLogoutArm){profileLogoutArm=false;
+      var o=document.getElementById("profileOverlay");
+      if(o&&o.style.display==="flex"&&!profileEditing)renderProfile()}},4000);
+    return}
+  profileLogoutArm=false;
+  var adminSession=adminOK||(fbAuth&&fbAuth.currentUser&&isAdminEmail(fbAuth.currentUser.email));
+  if(unsubCustDoc){unsubCustDoc();unsubCustDoc=null}
+  if(unsubMine){unsubMine();unsubMine=null}
+  remoteMine=[];customerSyncMobile="";customer=null;cart={};emptyCartArm=false;locLink="";
+  ["rkm_customer","rkm_cart","rkm_approval","rkm_blocked"].forEach(function(k){
+    try{localStorage.removeItem(k)}catch(e){}});
+  customerApproved=null;approvalMobile="";customerBlocked=false;
+  ["cName","cGarage","cMobile","cAddress"].forEach(function(id){
+    var el=document.getElementById(id);if(el)el.value=""});
+  var cp=document.getElementById("cartPanel");if(cp)cp.classList.remove("open");
+  refreshOrders();closeProfile();showTab("shop");
+  setBlockedUI(false);renderCustomer();render();renderCart();renderMyOrders();updateLoginButton();
+  if(fbAuth&&fbAuth.currentUser&&!adminSession&&!isAdminEmail(fbAuth.currentUser.email)){
+    try{var p=fbAuth.signOut();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+  if(!adminIsOpen())openDetailsForm()}
 function saveProfileDetails(){var c={name:document.getElementById("pName").value.trim(),
     garage:document.getElementById("pGarage").value.trim(),
     mobile:document.getElementById("pMobile").value.trim(),
@@ -954,7 +984,7 @@ function printOneOrder(id){for(var i=0;i<orders.length;i++)
   if(orders[i].id===id){doPrint("ઓર્ડર (Order) "+id,[orders[i]]);return}}
 function extraPartsBox(){return '<div class="extrabox">જો તમને આ સિવાય બીજા કોઈ પાર્ટ્સની જરૂર હોય આ ઓર્ડર સાથે, તો આ WhatsApp નંબર પર તમારા પ્રોડક્ટની વિગત મોકલીને કે ફોન કરીને પૂછી શકો છો અને અલગથી તમારી આઇટમ ઉમેરાવી શકો છો.<span class="hi">अगर आपको इसके अलावा कोई और पार्ट्स चाहिए इस ऑर्डर के साथ, तो इस WhatsApp नंबर पर अपने प्रोडक्ट की जानकारी भेजकर या फोन करके पूछ सकते हैं और अलग से अपना आइटम जुड़वा सकते हैं.</span><span class="ph">📞 <a href="tel:+918128146802">81281 46802</a></span><a class="wabtn" href="https://wa.me/918128146802">WhatsApp par message karo</a></div>'}
 function renderMyOrders(){var mine=customer&&customer.mobile?
-  orders.filter(function(o){return o.customer&&String(o.customer.mobile)===String(customer.mobile)}):localOrders;
+  orders.filter(function(o){return o.customer&&String(o.customer.mobile)===String(customer.mobile)}):[];
   document.getElementById("myOrders").innerHTML=mine.length?
   mine.slice().reverse().map(function(o,i){return orderHtml(o,false)+(i===0?extraPartsBox():"")}).join("")
   :'<div class="empty">હજુ કોઈ ઓર્ડર નથી (No orders yet)</div>'}
