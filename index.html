@@ -212,7 +212,7 @@ body>*:not(#printArea){display:none!important}
     <button id="tabShop" class="on" onclick="showTab('shop')">🛒 દુકાન (Shop)</button>
     <button id="tabOrders" onclick="showTab('orders')">📦 મારા ઓર્ડર (My Orders)</button>
   </div>
-  <div class="deliveryline">અત્યારે જ ઓર્ડર કરો અને મેળવો તમારી ડિલિવરી આજે જ અથવા કાલે.<span>Order now and get your delivery today or tomorrow.</span></div>
+  <div class="deliveryline" id="deliveryLine">અત્યારે જ ઓર્ડર કરો અને મેળવો તમારી ડિલિવરી આજે જ અથવા કાલે.<span>Order now and get your delivery today or tomorrow.</span></div>
 
   <section id="shopView">
     <input class="search" id="search" placeholder="🔍 શોધો / Search — Activa, 6301, plug, chain..." oninput="render()">
@@ -433,7 +433,7 @@ function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     localOrders=load("rkm_orders",[]), orders=[], customer=load("rkm_customer",null), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
-var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1;
+var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, installBarPrevDisplay="";
 var adminRevealed=false, titleTaps=0, titleTapTimer=null;
 function savedAdminEmail(){try{return localStorage.getItem("rkmAdminEmail")||""}catch(e){return ""}}
 function rememberAdminEmail(email){try{localStorage.setItem("rkmAdminEmail",String(email||"").toLowerCase())}catch(e){}
@@ -491,7 +491,7 @@ function renderBanners(){var texts=load("rkm_banners",DEFAULT_BANNERS);
   document.getElementById("banners").innerHTML=texts.map(function(t,i){
     return '<div class="banner"><img src="'+BANNER_IMGS[i%BANNER_IMGS.length]+'" alt=""><div class="bt">'+esc(t)+"</div></div>"}).join("");
   var n=load("rkm_notice","");var el=document.getElementById("notice");
-  el.style.display=n?"block":"none";el.textContent=n?"📢 "+n:"";}
+  el.style.display=(n&&!adminIsOpen())?"block":"none";el.textContent=n?"📢 "+n:"";}
 function renderCats(){document.getElementById("cats").innerHTML=allCategories().map(function(c){
   return '<button class="cat'+(c===curCat?" on":"")+'" onclick="setCat(\''+esc(c)+'\')">'+esc(catLabel(c))+"</button>"}).join("");
   var vehicles=["All"];products().forEach(function(p){if((curCat==="All Products"||p.cat===curCat)&&p.vehicle&&vehicles.indexOf(p.vehicle)<0)vehicles.push(p.vehicle)});
@@ -734,10 +734,12 @@ function showTab(t){document.getElementById("shopView").style.display=t==="shop"
   document.getElementById("tabShop").className=t==="shop"?"on":"";
   document.getElementById("tabOrders").className=t==="orders"?"on":"";
   if(t==="orders")renderMyOrders()}
+function adminIsOpen(){var el=document.getElementById("adminPanel");return !!(el&&el.classList.contains("open"))}
 function openAdmin(){var el=document.getElementById("adminPanel");
   if(el.classList.contains("open")){el.scrollIntoView({behavior:"smooth"});return}
   adminReturnTab=document.getElementById("ordersView").style.display==="block"?"orders":"shop";
-  ["banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
+  installBarPrevDisplay=document.getElementById("installBar").style.display;
+  ["installBar","deliveryLine","blockedBox","approvalBox","banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
     document.getElementById(id).style.display="none"});
   el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
   document.getElementById("adminEmail").value=savedAdminEmail();
@@ -750,9 +752,10 @@ render();renderCart();renderMyOrders();renderAdmin();
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
 btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open");
-  ["banners","mainTabs","cartPanel","cartBar","pageFooter"].forEach(function(id){
+  ["banners","mainTabs","cartPanel","cartBar","pageFooter","deliveryLine"].forEach(function(id){
     document.getElementById(id).style.display=""});
-  renderBanners();showTab(adminReturnTab||"shop");
+  document.getElementById("installBar").style.display=installBarPrevDisplay;
+  renderBanners();setBlockedUI(customerBlocked);showTab(adminReturnTab||"shop");
   document.getElementById("mainTabs").scrollIntoView({behavior:"smooth"})}
 function backToShop(){adminReturnTab="shop";closeAdmin()}
 function adminLogin(){var email=document.getElementById("adminEmail").value.trim().toLowerCase(),
@@ -981,6 +984,7 @@ function isApprovalGated(){if(adminOK)return false;
   if(cached===false)return true;
   return !fbUnavailable}
 function updateApprovalUI(){var box=document.getElementById("approvalBox");if(!box)return;
+  if(adminIsOpen()){box.style.display="none";return}
   if(isApprovalGated()&&customer&&customer.mobile&&!customerBlocked){
     box.innerHTML="<b>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.</b><br>(Rates and ordering open after shop confirms your account.)"+
       '<div class="approvalactions"><a class="btn white" href="tel:+918128146802">📞 કૉલ કરો (Call) 81281 46802</a>'+
@@ -1001,7 +1005,7 @@ function setBlockedUI(b){customerBlocked=!!b;
   if(customer&&customer.mobile)save("rkm_blocked",{mobile:String(customer.mobile),blocked:customerBlocked});
   var box=document.getElementById("blockedBox");
   if(box){if(customerBlocked){box.innerHTML="🙏 માફ કરશો, તમારું એકાઉન્ટ અત્યારે બંધ છે. ઓર્ડર માટે દુકાન પર ફોન કરો: <b>81281 46802</b>.<br>(Sorry, your account is currently blocked. Please call the shop to order: 81281 46802.)";
-    box.style.display="block"}
+    box.style.display=adminIsOpen()?"none":"block"}
   else{box.style.display="none";box.innerHTML=""}}
   updateApprovalUI();render();renderCart()}
 function applyMeta(d){if(!d)return;metaExists=true;
@@ -1133,7 +1137,8 @@ if(!customer||!customer.mobile)openDetailsForm();
   if(isStandalone())hideInstall();
   window.addEventListener("beforeinstallprompt",function(e){
     e.preventDefault();deferredPrompt=e;
-    var bar=document.getElementById("installBar");if(bar&&!isStandalone())bar.style.display="block";
+    var bar=document.getElementById("installBar"),ap=document.getElementById("adminPanel");
+    if(bar&&!isStandalone()&&!(ap&&ap.classList.contains("open")))bar.style.display="block";
   });
   window.addEventListener("appinstalled",function(){deferredPrompt=null;hideInstall();});
   window.installApp=function(){
