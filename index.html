@@ -82,6 +82,8 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .tabs{display:flex;gap:8px;margin:10px 0}
 .tabs button{flex:1;padding:11px;border-radius:12px;border:2px solid var(--darkred);background:#fff;color:#111;font-weight:800;font-family:inherit}
 .tabs button.on{background:var(--red);color:#111}
+.deliveryline{text-align:center;font-weight:800;font-size:16px;line-height:1.4;color:#111;margin:2px 0 4px}
+.deliveryline span{display:block;font-size:13px;font-weight:700}
 .order{border:1px solid var(--line);border-radius:13px;padding:11px;margin:9px 0;font-size:14px}
 .status{display:inline-block;background:var(--red);color:#111;border-radius:14px;padding:3px 10px;font-size:12px;font-weight:800}
 .steps{font-size:12px;color:var(--grey);margin-top:6px;line-height:1.6}
@@ -146,6 +148,7 @@ body>*:not(#printArea){display:none!important}
     <button id="tabShop" class="on" onclick="showTab('shop')">🛒 દુકાન (Shop)</button>
     <button id="tabOrders" onclick="showTab('orders')">📦 મારા ઓર્ડર (My Orders)</button>
   </div>
+  <div class="deliveryline">અત્યારે જ ઓર્ડર કરો અને મેળવો તમારી ડિલિવરી આજે જ અથવા કાલે.<span>Order now and get your delivery today or tomorrow.</span></div>
 
   <section id="shopView">
     <input class="search" id="search" placeholder="🔍 શોધો / Search — Activa, 6301, plug, chain..." oninput="render()">
