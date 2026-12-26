@@ -101,6 +101,9 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .extrabox .wabtn{display:block;background:#1da851;color:#fff;border:2px solid #fff;border-radius:13px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;margin-top:12px}
 .order{border:1px solid var(--line);border-radius:13px;padding:11px;margin:9px 0;font-size:14px}
 .status{display:inline-block;background:var(--red);color:#111;border-radius:14px;padding:3px 10px;font-size:12px;font-weight:800}
+.stbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.stbtn{background:#fff;color:#000;border:2px solid #57b368;border-radius:13px;padding:14px 6px;font-size:15px;font-weight:800;font-family:inherit}
+.stbtn.on{background:#8fd694;border-color:#57b368}
 .steps{font-size:12px;color:var(--grey);margin-top:6px;line-height:1.6}
 .adminitem{display:grid;grid-template-columns:1fr 90px 76px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .adminitem input{padding:8px}
@@ -596,8 +599,8 @@ function orderHtml(o,admin){var d=new Date(o.date);
   '<div class="line"><span>ડિલિવરી (Delivery)</span><b>'+(o.delivery===0?"FREE":money(o.delivery))+"</b></div>"+
   '<div class="line total"><span>કુલ (Total) • '+esc(o.payment)+"</span><b>"+money(o.total)+"</b></div>"+
   '<div class="steps">મળ્યો → કન્ફર્મ → પેક → ડિલિવરી પર → મળી ગયો<br>Received → Confirm → Packed → Out for delivery → Delivered</div>'+
-  (admin?'<label>સ્ટેટસ બદલો (Change Status)</label><select onchange="setStatus(\''+o.id+'\',this.value)">'+
-    Object.keys(STATUS_GU).map(function(s){return '<option'+(s===o.status?" selected":"")+">"+s+"</option>"}).join("")+"</select>"+'<button class="btn" onclick="printOneOrder(\''+o.id+'\')">🖨️ પ્રિન્ટ (Print)</button>'+'<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button>':"")+"</div>"}
+  (admin?'<label>સ્ટેટસ બદલો (Change Status)</label><div class="stbtns">'+
+    [["Confirm","કન્ફર્મ (Confirm)"],["Packed","પેક (Packed)"],["Out for delivery","ડિલિવરી પર (Out)"],["Delivered","મળી ગયો (Delivered)"]].map(function(s){return '<button class="stbtn'+(s[0]===o.status?" on":"")+'" onclick="setStatus(\''+o.id+'\',\''+s[0]+'\')">'+(s[0]===o.status?"✓ ":"")+s[1]+"</button>"}).join("")+"</div>"+'<button class="btn" onclick="printOneOrder(\''+o.id+'\')">🖨️ પ્રિન્ટ (Print)</button>'+'<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button>':"")+"</div>"}
 
 function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{};
   var rows=(o.items||[]).map(function(i){return '<tr><td>'+esc(i.name)+'</td><td class="pr-num">'+esc(i.qty)+' nos</td><td class="pr-num">'+money(Number(i.total)||0)+'</td></tr>'}).join("");
