@@ -63,7 +63,7 @@ header p{font-size:13px;opacity:.95}
 .price{font-size:22px;font-weight:800;color:#000}
 .price small{font-size:12px;color:#444;font-weight:600}
 .callrate{font-size:16px;line-height:1.35}.callrate a{color:#111;text-decoration:none}
-.approvalactions{display:flex;gap:8px;margin-top:10px}.approvalactions a{flex:1;margin-top:0}
+.approvalactions{display:flex;gap:8px;margin-top:10px}.approvalactions a,.approvalactions button{flex:1;margin-top:0}
 .pendingbadge,.confirmedbadge,.removedbadge{display:inline-block;background:#8fd694;color:#111;border-radius:14px;padding:2px 9px;font-size:12px;font-weight:800;margin-top:4px}.removedbadge{background:#ffd6d6}
 .minq{font-size:12px;color:var(--grey)}
 .variants{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
@@ -206,7 +206,9 @@ body>*:not(#printArea){display:none!important}
 }
 
 .custoverlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:12px}
-.custbox{background:#fff;border-radius:18px;padding:18px;max-width:440px;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.custbox{position:relative;background:#fff;border-radius:18px;padding:18px;max-width:440px;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.custclose{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:2px solid #57b368;background:#fff;color:#111;font-size:22px;font-weight:800;line-height:1;cursor:pointer;font-family:inherit}
+#custOverlay .custbox h2{padding-right:52px}
 .custbox h2{font-size:20px;margin-bottom:4px;color:#111}
 .custerr{display:none;background:#fdecea;border:1.5px solid #b00020;color:#b00020;border-radius:11px;padding:10px 12px;font-weight:800;font-size:14px;margin-top:12px;line-height:1.5}
 .installbar{margin:10px 0 2px}
@@ -224,8 +226,9 @@ body>*:not(#printArea){display:none!important}
     </div>
   </div>
 </header>
-<div class="custoverlay" id="custOverlay">
+<div class="custoverlay" id="custOverlay" onclick="if(event.target===this)closeDetailsForm(true)">
   <div class="custbox">
+    <button type="button" class="custclose" aria-label="Close" onclick="closeDetailsForm(true)">✕</button>
     <h2>તમારી વિગત ભરો (Fill Your Details)</h2>
     <div class="hint">એક વાર ભરી દો — પછી દરેક ઓર્ડર વખતે વિગત આપોઆપ આવી જશે, ફરી ભરવી નહીં પડે.<br>(Fill once — your details will auto-fill on every order.)</div>
     <label>નામ (Person Name)</label><input id="dName" placeholder="તમારું નામ">
@@ -234,6 +237,7 @@ body>*:not(#printArea){display:none!important}
     <label>ગેરેજનું સરનામું (Garage Address)</label><textarea id="dAddress" rows="2" placeholder="ગેરેજનું પૂરું સરનામું"></textarea>
     <div class="custerr" id="dError">કૃપા કરીને નામ, ગેરેજ, 10 અંકનો મોબાઈલ અને સરનામું બરાબર ભરો.<br>(Please fill name, garage, 10-digit mobile and address.)</div>
     <button class="btn" onclick="saveDetailsFirst()">સેવ કરો (Save &amp; Continue)</button>
+    <button type="button" class="btn white" onclick="closeDetailsForm(true)">પછી ભરીશ (Later)</button>
   </div>
 </div>
 <div class="custoverlay" id="profileOverlay">
@@ -605,12 +609,14 @@ function render(){renderCats();renderCatGrid();
     if(curCat!=="All Products"&&p.cat!==curCat)return false;
     if(curVehicle!=="All"&&p.vehicle!==curVehicle)return false;return true});
   document.getElementById("empty").style.display=(tiles||list.length)?"none":"block";
-  var gated=isApprovalGated();
+  var gated=isApprovalGated(),noCust=!customer||!customer.mobile;
   document.getElementById("grid").innerHTML=list.map(function(p){
     var v=selVariant(p),oos=isOOS(p,v),qty=cart[vkey(p.id,v.label)]||0;
     var varHtml=p.variants.length>1?'<div class="variants">'+p.variants.map(function(x,i){
       return '<button class="var'+(x.label===v.label?" on":"")+'" onclick="pickVar(\''+p.id+"',"+i+')">'+esc(x.label)+"</button>"}).join("")+"</div>":"";
-    var action=gated?'<button class="add" disabled>'+(customerBlocked?'⛔ ઓર્ડર બંધ છે (Ordering Blocked)':'🔒 કન્ફર્મ પછી ઓર્ડર (Order after Confirmation)')+'</button>'
+    var action=gated?(customerBlocked?'<button class="add" disabled>⛔ ઓર્ડર બંધ છે (Ordering Blocked)</button>'
+      :noCust?'<button class="add" onclick="openDetailsForm()">🔒 લોગિન કરો (Login to Order)</button>'
+      :'<button class="add" disabled>🔒 કન્ફર્મ પછી ઓર્ડર (Order after Confirmation)</button>')
       :oos?'<div class="oos">સ્ટોક નથી (Out of Stock)</div><button class="add" disabled>Out of Stock</button>'
       :qty>0?'<div class="qtyrow"><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',-1)\">−</button><b>"+qty+' nos</b><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+</button></div>"
       :'<button class="add" onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+ ઉમેરો (Add "+p.min+")</button>";
@@ -618,12 +624,12 @@ function render(){renderCats();renderCatGrid();
     var cl=cardLines(p);
     return '<div class="card">'+img+'<div class="in"><div class="pname">'+esc(cl.bold)+"</div>"+
       (cl.meta?'<div class="meta">'+esc(cl.meta)+"</div>":"")+varHtml+
-      (gated?'<div class="price callrate">'+(customerBlocked?'⛔ એકાઉન્ટ બંધ છે (Account Blocked)':'⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)')+'</div>'
+      (gated?'<div class="price callrate">'+(customerBlocked?'⛔ એકાઉન્ટ બંધ છે (Account Blocked)':noCust?'👤 લોગિન કરો (Login for Rate)':'⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)')+'</div>'
         :'<div class="price">'+money(rateOf(p,v))+" <small>"+((p.pack||1)>1?"/ "+p.pack+" nos":"/ 1 nos")+"</small></div>")+
       (gated?"":'<div class="minq">ઓછામાં ઓછા (Min): '+p.min+" nos</div>")+action+"</div></div>"}).join("");
   renderCartBar()}
 function pickVar(id,i){selVar[id]=i;render()}
-function changeQty(id,label,dir){if(isApprovalGated()){updateApprovalUI();return}var p=findP(id);if(!p)return;emptyCartArm=false;var k=vkey(id,label),q=cart[k]||0;
+function changeQty(id,label,dir){if(isApprovalGated()){if(!customer||!customer.mobile)openDetailsForm();else updateApprovalUI();return}var p=findP(id);if(!p)return;emptyCartArm=false;var k=vkey(id,label),q=cart[k]||0;
   q=dir>0?q+p.min:q-p.min;if(q<p.min)delete cart[k];else cart[k]=q;save("rkm_cart",cart);render();renderCart()}
 function renderCartBar(){var n=cartEntries().reduce(function(s,e){return s+e.qty},0);
   document.getElementById("cartBar").textContent="🛒 કાર્ટ જુઓ (View Cart) — "+n+" nos"+(isApprovalGated()?"":" • "+money(cartSubtotal()))}
@@ -644,7 +650,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
       return '<div class="line cartline"><span>'+esc(itemName(e.p,e.v))+"<br>"+e.qty+' nos</span>'+
       '<span class="cright"><span class="cstep"><button disabled>−</button><b>'+e.qty+'</b><button disabled>+</button></span></span></div>'}).join("")
       :'<div class="empty">કાર્ટ ખાલી છે (Cart is empty)</div>';
-    document.getElementById("cartSummary").innerHTML=customerBlocked?'<div class="hint"><b>તમારું એકાઉન્ટ અત્યારે બંધ છે. રેટ અને ઓર્ડર બંધ છે.</b><br>(Your account is currently blocked. Rates and ordering are closed.)</div>':'<div class="hint"><b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)</div>';
+    document.getElementById("cartSummary").innerHTML=customerBlocked?'<div class="hint"><b>તમારું એકાઉન્ટ અત્યારે બંધ છે. રેટ અને ઓર્ડર બંધ છે.</b><br>(Your account is currently blocked. Rates and ordering are closed.)</div>':(!customer||!customer.mobile)?'<div class="hint"><b>👤 લોગિન કરો (Login)</b><br>રેટ અને ઓર્ડર માટે પહેલા તમારી વિગત ભરો.<br>(Fill your details first for rates and ordering.)</div><button class="btn" onclick="openDetailsForm()">👤 લોગિન (Login)</button>':'<div class="hint"><b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)</div>';
     document.getElementById("upiBox").innerHTML="";
     document.getElementById("addToPrev").innerHTML="";
     renderEmptyCartBtn(es);
@@ -683,7 +689,7 @@ function renderCustomer(){updateLoginButton();
   else{saved.style.display="none";form.style.display="block"}}
 function validCust(c){return !!(c&&c.name&&c.garage&&/^[6-9]\d{9}$/.test(c.mobile||"")&&c.address)}
 function saveCustomer(c){if(!codes[c.mobile]){var n=Object.keys(codes).length+1;codes[c.mobile]=("000"+n).slice(-4);save("rkm_codes",codes)}
-  c.code=codes[c.mobile];customer=c;save("rkm_customer",c);resetApprovalFor(c.mobile);syncCustomer(c);return c}
+  c.code=codes[c.mobile];customer=c;save("rkm_customer",c);try{localStorage.removeItem("rkm_details_dismissed")}catch(e){}resetApprovalFor(c.mobile);syncCustomer(c);return c}
 function openDetailsForm(){if(customer){document.getElementById("dName").value=customer.name||"";
   document.getElementById("dGarage").value=customer.garage||"";document.getElementById("dMobile").value=customer.mobile||"";
   document.getElementById("dAddress").value=customer.address||""}
@@ -692,8 +698,13 @@ function openDetailsForm(){if(customer){document.getElementById("dName").value=c
   document.getElementById("dError").style.display="none";
   document.getElementById("custOverlay").style.display="flex";
   if(document.body)document.body.style.overflow="hidden"}
-function closeDetailsForm(){document.getElementById("custOverlay").style.display="none";
-  if(document.body)document.body.style.overflow=""}
+/* Details form is optional for browsing: closing it (✕ / Later / backdrop)
+   sets a flag so it does not auto-open again; Login button or placing an
+   order reopens it. Rates stay gated until details + shop confirmation. */
+function closeDetailsForm(dismissed){document.getElementById("custOverlay").style.display="none";
+  if(document.body)document.body.style.overflow="";
+  if(dismissed&&(!customer||!customer.mobile))save("rkm_details_dismissed",true);
+  updateApprovalUI();render();renderCart()}
 function saveDetailsFirst(){var c={name:document.getElementById("dName").value.trim(),
     garage:document.getElementById("dGarage").value.trim(),
     mobile:document.getElementById("dMobile").value.trim(),
@@ -772,7 +783,7 @@ function customerLogout(){
   setBlockedUI(false);renderCustomer();render();renderCart();renderMyOrders();updateLoginButton();
   if(fbAuth&&fbAuth.currentUser&&!adminSession&&!isAdminEmail(fbAuth.currentUser.email)){
     try{var p=fbAuth.signOut();if(p&&p.catch)p.catch(function(){})}catch(e){}}
-  if(!adminIsOpen())openDetailsForm()}
+  save("rkm_details_dismissed",true)}
 function saveProfileDetails(){var c={name:document.getElementById("pName").value.trim(),
     garage:document.getElementById("pGarage").value.trim(),
     mobile:document.getElementById("pMobile").value.trim(),
@@ -896,6 +907,11 @@ function placeOrder(addToPrev,link){if(placingOrder)return false;
     if(bb0&&bb0.scrollIntoView)bb0.scrollIntoView({behavior:"smooth"});return false}
   if(customer&&customer.mobile&&isApprovalGated()){updateApprovalUI();var ab0=document.getElementById("approvalBox");
     if(ab0&&ab0.scrollIntoView)ab0.scrollIntoView({behavior:"smooth"});return false}
+  if(!customer||!customer.mobile){var ic={name:document.getElementById("cName").value.trim(),
+      garage:document.getElementById("cGarage").value.trim(),
+      mobile:document.getElementById("cMobile").value.trim(),
+      address:document.getElementById("cAddress").value.trim()};
+    if(!validCust(ic)){openDetailsForm();return false}}
   if(!es.length){alert("કાર્ટ ખાલી છે (Cart is empty)");return false}
   if(customerBlocked){setBlockedUI(true);var bb=document.getElementById("blockedBox");
     if(bb&&bb.scrollIntoView)bb.scrollIntoView({behavior:"smooth"});return false}
@@ -1357,7 +1373,12 @@ function isApprovalGated(){if(adminOK)return false;
   return !fbUnavailable}
 function updateApprovalUI(){var box=document.getElementById("approvalBox");if(!box)return;
   if(adminIsOpen()){box.style.display="none";return}
-  if(isApprovalGated()&&customer&&customer.mobile&&!customerBlocked){
+  if(isApprovalGated()&&(!customer||!customer.mobile)&&!customerBlocked){
+    box.innerHTML="<b>👤 લોગિન કરો (Login)</b><br>વેબસાઇટ જુઓ — રેટ અને ઓર્ડર માટે તમારી વિગત ભરો, દુકાન કન્ફર્મ કરે પછી ખુલશે.<br>(Browse freely — fill your details for rates and ordering; they open after the shop confirms.)"+
+      '<div class="approvalactions"><button class="btn" onclick="openProfile()">👤 લોગિન (Login)</button>'+
+      '<a class="btn white" href="tel:+918128146802">📞 કૉલ કરો (Call) 81281 46802</a></div>';
+    box.style.display="block"}
+  else if(isApprovalGated()&&customer&&customer.mobile&&!customerBlocked){
     box.innerHTML="<b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)"+
       '<div class="approvalactions"><a class="btn white" href="tel:+918128146802">📞 કૉલ કરો (Call) 81281 46802</a>'+
       '<a class="btn green" href="'+tellShopLink(customer)+'" target="_blank" rel="noopener">📲 દુકાનને જણાવો (Tell Shop on WhatsApp)</a></div>';
@@ -1543,7 +1564,7 @@ updateAdminVisibility();updateLoginButton();
 refreshOrders();renderBanners();setBlockedUI(customerBlocked);updateApprovalUI();render();renderCart();renderMyOrders();
 initFirebase();
 if(adminViaLink)openAdmin();
-else if(!customer||!customer.mobile)openDetailsForm();
+else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))openDetailsForm();
 </script>
 
 <script>
