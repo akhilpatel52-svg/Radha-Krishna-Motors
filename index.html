@@ -130,6 +130,10 @@ body>*:not(#printArea){display:none!important}
 .pr-empty{text-align:center;font-size:16px;padding:30px 10px}
 }
 
+.custoverlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:12px}
+.custbox{background:#fff;border-radius:18px;padding:18px;max-width:440px;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.custbox h2{font-size:20px;margin-bottom:4px;color:#111}
+.custerr{display:none;background:#fdecea;border:1.5px solid #b00020;color:#b00020;border-radius:11px;padding:10px 12px;font-weight:800;font-size:14px;margin-top:12px;line-height:1.5}
 .installbar{margin:10px 0 2px}
 .installbtn{width:100%;background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:14px;padding:12px;font-size:16px;font-weight:800;font-family:inherit}
 .installhelp{background:var(--soft);border:1.5px solid var(--darkred);border-radius:12px;padding:11px 13px;margin-top:8px;font-size:14px;line-height:1.55;color:#111}
@@ -142,6 +146,18 @@ body>*:not(#printArea){display:none!important}
     <button class="adminbtn" onclick="openAdmin()">Admin</button>
   </div>
 </header>
+<div class="custoverlay" id="custOverlay">
+  <div class="custbox">
+    <h2>તમારી વિગત ભરો (Fill Your Details)</h2>
+    <div class="hint">એક વાર ભરી દો — પછી દરેક ઓર્ડર વખતે વિગત આપોઆપ આવી જશે, ફરી ભરવી નહીં પડે.<br>(Fill once — your details will auto-fill on every order.)</div>
+    <label>નામ (Person Name)</label><input id="dName" placeholder="તમારું નામ">
+    <label>ગેરેજનું નામ (Garage Name)</label><input id="dGarage" placeholder="ગેરેજનું નામ">
+    <label>મોબાઈલ નંબર (Mobile Number)</label><input id="dMobile" inputmode="numeric" maxlength="10" placeholder="10 અંકનો નંબર">
+    <label>ગેરેજનું સરનામું (Garage Address)</label><textarea id="dAddress" rows="2" placeholder="ગેરેજનું પૂરું સરનામું"></textarea>
+    <div class="custerr" id="dError">કૃપા કરીને નામ, ગેરેજ, 10 અંકનો મોબાઈલ અને સરનામું બરાબર ભરો.<br>(Please fill name, garage, 10-digit mobile and address.)</div>
+    <button class="btn" onclick="saveDetailsFirst()">સેવ કરો (Save &amp; Continue)</button>
+  </div>
+</div>
 <div class="wrap">
   <div class="installbar" id="installBar">
     <button class="installbtn" id="installBtn" onclick="installApp()">📲 એપ લગાવો (Install App) — ફોન પર આઈકન બનાવો</button>
@@ -484,18 +500,31 @@ function renderCustomer(){var saved=document.getElementById("custSaved"),form=do
   if(customer&&customer.mobile){saved.style.display="block";form.style.display="none";
     saved.innerHTML="👤 <b>"+esc(customer.name)+"</b> • "+esc(customer.garage)+"<br>📱 "+esc(customer.mobile)+" • કોડ (Code): <b>"+esc(customer.code||"")+"</b><br>"+esc(customer.address)}
   else{saved.style.display="none";form.style.display="block"}}
-function toggleEditCust(){if(customer){document.getElementById("cName").value=customer.name||"";
-  document.getElementById("cGarage").value=customer.garage||"";document.getElementById("cMobile").value=customer.mobile||"";
-  document.getElementById("cAddress").value=customer.address||""}
-  document.getElementById("custForm").style.display="block";document.getElementById("custSaved").style.display="none"}
+function validCust(c){return !!(c&&c.name&&c.garage&&/^[6-9]\d{9}$/.test(c.mobile||"")&&c.address)}
+function saveCustomer(c){if(!codes[c.mobile]){var n=Object.keys(codes).length+1;codes[c.mobile]=("000"+n).slice(-4);save("rkm_codes",codes)}
+  c.code=codes[c.mobile];customer=c;save("rkm_customer",c);return c}
+function openDetailsForm(){if(customer){document.getElementById("dName").value=customer.name||"";
+  document.getElementById("dGarage").value=customer.garage||"";document.getElementById("dMobile").value=customer.mobile||"";
+  document.getElementById("dAddress").value=customer.address||""}
+  document.getElementById("dError").style.display="none";
+  document.getElementById("custOverlay").style.display="flex";
+  if(document.body)document.body.style.overflow="hidden"}
+function closeDetailsForm(){document.getElementById("custOverlay").style.display="none";
+  if(document.body)document.body.style.overflow=""}
+function saveDetailsFirst(){var c={name:document.getElementById("dName").value.trim(),
+    garage:document.getElementById("dGarage").value.trim(),
+    mobile:document.getElementById("dMobile").value.trim(),
+    address:document.getElementById("dAddress").value.trim()};
+  if(!validCust(c)){document.getElementById("dError").style.display="block";return false}
+  saveCustomer(c);closeDetailsForm();renderCustomer();renderCart();return true}
+function toggleEditCust(){openDetailsForm()}
 function getCustomer(){var formVisible=document.getElementById("custForm").style.display!=="none";
   if(customer&&customer.mobile&&!formVisible)return customer;
   var c={name:document.getElementById("cName").value.trim(),garage:document.getElementById("cGarage").value.trim(),
     mobile:document.getElementById("cMobile").value.trim(),address:document.getElementById("cAddress").value.trim()};
-  if(!c.name||!c.garage||!/^[6-9]\d{9}$/.test(c.mobile)||!c.address){
+  if(!validCust(c)){
     alert("કૃપા કરીને નામ, ગેરેજ, 10 અંકનો મોબાઈલ અને સરનામું બરાબર ભરો.\n(Please fill name, garage, 10-digit mobile and address.)");return null}
-  if(!codes[c.mobile]){var n=Object.keys(codes).length+1;codes[c.mobile]=("000"+n).slice(-4);save("rkm_codes",codes)}
-  c.code=codes[c.mobile];customer=c;save("rkm_customer",c);return c}
+  return saveCustomer(c)}
 function getLocation(){var h=document.getElementById("locHint");
   if(!navigator.geolocation){h.textContent="આ ફોનમાં લોકેશન મળતું નથી. ઓર્ડર લોકેશન વગર પણ થશે. (Location not available — order works without it.)";return}
   h.textContent="લોકેશન શોધીએ છીએ... (Finding location...)";
@@ -717,6 +746,7 @@ function addProduct(){var name=document.getElementById("npName").value.trim(),
   save("rkm_added",added);render();renderAdmin();
   btnFeedback("addBtn","✅ પ્રોડક્ટ ઉમેરાઈ ગયું (Product added)","પ્રોડક્ટ ઉમેરો (Add)")}
 renderBanners();render();renderCart();renderMyOrders();
+if(!customer||!customer.mobile)openDetailsForm();
 </script>
 
 <script>
