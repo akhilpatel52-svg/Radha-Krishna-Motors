@@ -71,6 +71,15 @@ header p{font-size:13px;opacity:.95}
 .panel h2{font-size:19px;margin-bottom:8px}
 .line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
 .line b{color:#000;white-space:nowrap}
+#cartItems .line,#cartSummary .line{color:#000;font-weight:800;font-size:15px}
+#cartItems .line b,#cartSummary .line b{color:#000;font-weight:800}
+#cartItems .empty{color:#000;font-weight:800}
+.cartline{align-items:center}
+.cright{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.cstep{display:flex;align-items:center;background:var(--soft);border:1.5px solid var(--red);border-radius:12px;overflow:hidden}
+.cstep button{width:38px;height:38px;border:0;background:var(--red);color:#000;font-size:20px;font-weight:800;font-family:inherit;cursor:pointer}
+.cstep b{min-width:46px;text-align:center;color:#000;font-weight:800;font-size:15px}
+.ctotal{color:#000;font-weight:800;font-size:16px;white-space:nowrap}
 .total{font-size:19px;font-weight:800}
 .hint{background:var(--soft);border-radius:10px;padding:9px 11px;font-size:13px;margin:8px 0}
 label{display:block;font-weight:700;margin:11px 0 5px;font-size:14px}
@@ -473,7 +482,9 @@ function toggleCart(){var el=document.getElementById("cartPanel");el.classList.t
 function payMode(){var r=document.querySelector('input[name="pay"]:checked');return r?r.value:"COD"}
 function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del;
   document.getElementById("cartItems").innerHTML=es.length?es.map(function(e){
-    return '<div class="line"><span>'+esc(itemName(e.p,e.v))+"<br>"+e.qty+" nos × "+money(rateOf(e.p,e.v))+((e.p.pack||1)>1?" / "+e.p.pack+" nos":"")+"</span><b>"+money(e.total)+"</b></div>"}).join("")
+    return '<div class="line cartline"><span>'+esc(itemName(e.p,e.v))+"<br>"+e.qty+" nos × "+money(rateOf(e.p,e.v))+((e.p.pack||1)>1?" / "+e.p.pack+" nos":"")+"</span>"+
+    '<span class="cright"><span class="cstep"><button onclick="changeQty(\''+e.p.id+"','"+esc(e.v.label)+"',-1)\">−</button><b>"+e.qty+'</b><button onclick="changeQty(\''+e.p.id+"','"+esc(e.v.label)+"',1)\">+</button></span>"+
+    '<b class="ctotal">'+money(e.total)+"</b></span></div>"}).join("")
     :'<div class="empty">કાર્ટ ખાલી છે (Cart is empty)</div>';
   var hint="";
   if(sub>0&&sub<3000)hint="હજુ "+money(3000-sub)+" ઉમેરો તો ડિલિવરી ₹150 ને બદલે ₹100 થશે. (Add "+money(3000-sub)+" more for ₹100 delivery.)";
