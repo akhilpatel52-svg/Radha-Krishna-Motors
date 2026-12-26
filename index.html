@@ -39,12 +39,12 @@ header p{font-size:13px;opacity:.95}
 .prodhead{font-size:20px;margin:12px 0 2px}
 .prodhint{font-size:13px;color:var(--grey);margin-bottom:4px}
 .catgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
-.cattile{background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:16px;padding:20px 10px 16px;font-family:inherit;text-align:center;cursor:pointer}
-.cattile .cicon{font-size:30px;line-height:1.2;display:block}
-.cattile .cname{font-size:18px;font-weight:800;line-height:1.35;display:block;margin-top:6px}
-.cattile .ceng{font-size:14px;font-weight:700;display:block}
+.cattile{background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:16px;padding:0 0 12px;font-family:inherit;text-align:center;cursor:pointer;overflow:hidden}
+.cattile img{width:100%;height:110px;object-fit:cover;display:block;background:#fff}
+.cattile .cicon{font-size:44px;line-height:110px;height:110px;display:block;background:#fff}
+.cattile .cname{font-size:18px;font-weight:800;line-height:1.35;display:block;margin-top:8px;padding:0 8px}
+.cattile .ceng{font-size:14px;font-weight:700;display:block;padding:0 8px}
 .cattile .ccount{font-size:12px;font-weight:600;display:block;margin-top:5px}
-.cattile.alltile{grid-column:1/-1;padding:16px 10px 14px}
 .backbtn{display:block;width:100%;background:#fff;color:#111;border:2px solid var(--darkred);border-radius:13px;padding:12px;font-size:16px;font-weight:800;font-family:inherit;margin:8px 0 2px;cursor:pointer}
 @media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr)}.banner{min-width:48%}}
 .card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.06);display:flex;flex-direction:column}
@@ -158,6 +158,7 @@ body>*:not(#printArea){display:none!important}
       <div class="prodhint">કેટેગરી પસંદ કરો (Choose a category)</div>
       <div class="catgrid" id="catGrid"></div>
     </div>
+    <h2 class="prodhead" id="allHead">બધા પ્રોડક્ટ (All Products)</h2>
     <div class="cats" id="cats"></div>
     <div class="chips" id="chips"></div>
     <div class="grid" id="grid"></div>
@@ -291,8 +292,8 @@ var OWNER_WHATSAPP="918128146802";
 var OWNER_UPI="8128146802@upi";
 var CATEGORIES=["All Products","Engine Oil","Spark Plug","Brake Shoe","Chain Kit","Lever","Halogen","Bearing","Indicator"];
 var CAT_GU={"All Products":"બધા પ્રોડક્ટ","Engine Oil":"એન્જિન ઓઈલ","Spark Plug":"સ્પાર્ક પ્લગ","Brake Shoe":"બ્રેક શૂ","Chain Kit":"ચેઈન કિટ","Lever":"લિવર","Halogen":"હેલોજન","Bearing":"બેરિંગ","Indicator":"ઇન્ડિકેટર"};
-/* Front-page category grid: owner-chosen tile order (All Products last, full width) */
-var CAT_TILE_ORDER=["Spark Plug","Chain Kit","Brake Shoe","Engine Oil","Bearing","Indicator","Lever","Halogen","All Products"];
+/* Front-page category grid: owner-chosen tile order. All Products list shows below the tiles. */
+var CAT_TILE_ORDER=["Spark Plug","Chain Kit","Brake Shoe","Engine Oil","Bearing","Indicator","Lever","Halogen"];
 var CAT_ICON={"Spark Plug":"⚡","Chain Kit":"⛓️","Brake Shoe":"🛑","Engine Oil":"🛢️","Bearing":"⚙️","Indicator":"🔶","Lever":"🔧","Halogen":"💡","All Products":"🛒"};
 var viewHome=true;
 /* pack = rate is for this many nos (spark plug rate is for 10 nos) */
@@ -366,26 +367,28 @@ function renderCats(){document.getElementById("cats").innerHTML=CATEGORIES.map(f
     return '<button class="chip'+(v===curVehicle?" on":"")+'" onclick="setVehicle(\''+esc(v)+'\')">'+(v==="All"?"બધી ગાડી (All)":esc(v))+"</button>"}).join(""):"";}
 function renderCatGrid(){var ps=products();
   document.getElementById("catGrid").innerHTML=CAT_TILE_ORDER.map(function(c){
-    var n=c==="All Products"?ps.length:ps.filter(function(p){return p.cat===c}).length;
-    return '<button class="cattile'+(c==="All Products"?" alltile":"")+'" onclick="openCat(\''+c+'\')">'
-      +'<span class="cicon">'+(CAT_ICON[c]||"📦")+'</span>'
+    var inCat=ps.filter(function(p){return p.cat===c}),n=inCat.length,first=null;
+    for(var i=0;i<inCat.length;i++){if(inCat[i].img){first=inCat[i];break}}
+    var photo=first?'<img src="'+esc(first.img)+'" alt="'+esc(c)+'" loading="lazy">'
+      :'<span class="cicon">'+(CAT_ICON[c]||"📦")+'</span>';
+    return '<button class="cattile" onclick="openCat(\''+c+'\')">'+photo
       +'<span class="cname">'+esc(CAT_GU[c]||c)+'</span>'
       +'<span class="ceng">('+esc(c)+')</span>'
       +'<span class="ccount">'+n+' આઇટમ ('+n+' items)</span></button>'}).join("");}
 function openCat(c){viewHome=false;curCat=c;curVehicle="All";document.getElementById("search").value="";render();
   var el=document.getElementById("backCats");if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth"});}
-function goHome(){viewHome=true;curVehicle="All";document.getElementById("search").value="";render();}
-function setCat(c){viewHome=false;curCat=c;curVehicle="All";render()}
+function goHome(){viewHome=true;curCat="All Products";curVehicle="All";document.getElementById("search").value="";render();}
+function setCat(c){viewHome=(c==="All Products");curCat=c;curVehicle="All";render()}
 function setVehicle(v){curVehicle=v;render()}
 function render(){renderCats();renderCatGrid();
   var q=document.getElementById("search").value.trim().toLowerCase();
   var home=viewHome&&!q;
   document.getElementById("catHome").style.display=home?"block":"none";
+  document.getElementById("allHead").style.display=home?"block":"none";
   document.getElementById("backCats").style.display=home?"none":"block";
-  document.getElementById("cats").style.display=home?"none":"flex";
-  document.getElementById("chips").style.display=home?"none":"flex";
-  document.getElementById("grid").style.display=home?"none":"grid";
-  if(home){document.getElementById("empty").style.display="none";renderCartBar();return;}
+  document.getElementById("cats").style.display="flex";
+  document.getElementById("chips").style.display="flex";
+  document.getElementById("grid").style.display="grid";
   var list=products().filter(function(p){
     if(q){return (p.name+" "+p.vehicle+" "+p.brand+" "+p.cat).toLowerCase().indexOf(q)>=0}
     if(curCat!=="All Products"&&p.cat!==curCat)return false;
