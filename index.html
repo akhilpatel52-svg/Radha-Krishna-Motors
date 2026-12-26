@@ -1059,7 +1059,7 @@ function qtyEditHtml(o){if(qtyEditId!==o.id)return "";
       (bl.subBase?'<br><small>'+esc(bl.subBase)+'</small>':"")+
       '<br><small>મંગાવેલ (Ordered): '+(i.origQty!=null?i.origQty:i.qty)+' nos • '+money(Math.round(itemUnitRate(i)))+'/nos</small></span>'+
       '<input type="number" min="0" step="1" id="qty-'+o.id+'-'+idx+'" value="'+(Number(i.qty)||0)+'"></div>'}).join("");
-  return '<div class="qtyedit"><div class="hint">જથ્થો બદલો — ઓછો સ્ટોક હોય તો ઓછો લખો (20 → 10), બિલકુલ ન હોય તો <b>0</b> લખો, બિલમાં Out of Stock દેખાશે અને પૈસા નહીં જોડાય. સેવ પર PIN માંગશે.<br>(Edit qty — less stock, write less; none at all, write 0 for Out of Stock with no charge. PIN asked on save.)</div>'+
+  return '<div class="qtyedit"><div class="hint">જથ્થો બદલો — ઓછો સ્ટોક હોય તો ઓછો લખો (20 → 10), બિલકુલ ન હોય તો <b>0</b> લખો, બિલમાં Out of Stock દેખાશે અને પૈસા નહીં જોડાય. <br>(Edit qty — less stock, write less; none at all, write 0 for Out of Stock with no charge.)</div>'+
     rows+
     '<button class="btn" onclick="saveQtyEdit(\''+o.id+'\')">💾 જથ્થો સેવ કરો (Save Qty)</button>'+
     '<button class="btn white" onclick="toggleQtyEdit(\''+o.id+'\')">✕ રદ કરો (Cancel)</button></div>'}
@@ -1071,8 +1071,7 @@ function saveQtyEdit(id){var o=null,i;
     var v=el?Number(el.value):Number(o.items[i].qty);
     if(!(v>=0)||isNaN(v))v=Number(o.items[i].qty)||0;
     newQtys.push(Math.round(v))}
-  requireAdminPin("જથ્થો બદલાવ સેવ (Save Qty Changes)",function(){doSaveQtyEdit(id,newQtys)},
-    function(){renderAdmin();if(currentCustMobile)showCustomer(currentCustMobile)})}
+  doSaveQtyEdit(id,newQtys)}
 function doSaveQtyEdit(id,newQtys){var base=null,i;
   for(i=0;i<orders.length;i++)if(orders[i].id===id)base=orders[i];
   if(!base)return;
