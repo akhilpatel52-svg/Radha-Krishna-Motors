@@ -118,6 +118,29 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .custrow{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
 footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line-height:1.7}
 
+button{touch-action:manipulation;-webkit-tap-highlight-color:rgba(0,0,0,.08);cursor:pointer}
+button.stat{font-family:inherit;color:#111;border:2px solid var(--darkred);width:100%}
+.rangebtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 2px}
+.rangebtn{background:#fff;color:#000;border:2px solid #57b368;border-radius:13px;padding:13px 2px;font-size:14px;font-weight:800;font-family:inherit;line-height:1.3}
+.rangebtn.on{background:#8fd694}
+#printSheet{display:none;position:fixed;inset:0;z-index:300;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
+#printSheet.open{display:block}
+#printSheet .ps-bar{display:flex;gap:8px;margin-bottom:10px}
+#printSheet .ps-bar .btn{margin-top:0}
+#printSheetBody{color:#000;background:#fff}
+#printSheetBody .pr-head{text-align:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px}
+#printSheetBody .pr-head h1{font-size:21px;margin-bottom:4px}
+#printSheetBody .pr-sub{font-size:13px}
+#printSheetBody .pr-sum{font-size:15px;font-weight:800;margin-top:8px}
+#printSheetBody .pr-order{border:1.5px solid #000;border-radius:8px;padding:12px;margin-bottom:14px}
+#printSheetBody .pr-order h2{font-size:17px;margin-bottom:6px}
+#printSheetBody .pr-meta{font-size:13px;line-height:1.65;margin-bottom:8px}
+#printSheetBody .pr-table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+#printSheetBody .pr-table th,#printSheetBody .pr-table td{border:1px solid #000;padding:6px 8px;text-align:left;vertical-align:top}
+#printSheetBody .pr-table .pr-num{text-align:right;white-space:nowrap}
+#printSheetBody .pr-totals{font-size:14px;line-height:1.75;text-align:right}
+#printSheetBody .pr-grand{font-size:17px;font-weight:800;border-top:2px solid #000;padding-top:6px;margin-top:6px}
+#printSheetBody .pr-empty{text-align:center;font-size:15px;padding:26px 10px}
 #printArea{display:none}
 @media print{
 @page{size:A4;margin:14mm}
@@ -257,17 +280,20 @@ body>*:not(#printArea){display:none!important}
 
       <div class="adminsec on" id="sec-orders">
         <div class="stats">
-          <div class="stat"><b id="stOrders">0</b>આજના ઓર્ડર<br>Today Orders</div>
-          <div class="stat"><b id="stConfirm">0</b>કન્ફર્મ<br>Confirmed</div>
-          <div class="stat"><b id="stSale">₹0</b>આજનું વેચાણ<br>Today Sale</div>
+          <button type="button" class="stat" onclick="setRange(1)"><b id="stOrders">0</b>આજના ઓર્ડર<br>Today Orders</button>
+          <button type="button" class="stat" onclick="setRange(1)"><b id="stConfirm">0</b>કન્ફર્મ<br>Confirmed</button>
+          <button type="button" class="stat" onclick="setRange(1)"><b id="stSale">₹0</b>આજનું વેચાણ<br>Today Sale</button>
         </div>
         <label>ઓર્ડર જુઓ (View Orders)</label>
-        <select id="orderRange" onchange="renderAdmin()">
-          <option value="1">આજ (Today)</option><option value="7">છેલ્લા 7 દિવસ (Last 7 days)</option>
-          <option value="10">છેલ્લા 10 દિવસ (Last 10 days)</option><option value="3650">બધા (All)</option>
-        </select>
-        <button class="btn" id="printTodayBtn" onclick="printOrders('today')">🖨️ આજના ઓર્ડર પ્રિન્ટ કરો (Print Today's Orders)</button>
-        <button class="btn" id="printListedBtn" onclick="printOrders('listed')">🖨️ પસંદ કરેલા ઓર્ડર પ્રિન્ટ (Print Listed Orders)</button>
+        <div class="rangebtns">
+          <button type="button" class="rangebtn on" id="rangeBtn-1" onclick="setRange(1)">આજ<br>(Today)</button>
+          <button type="button" class="rangebtn" id="rangeBtn-7" onclick="setRange(7)">છેલ્લા 7 દિવસ<br>(7 Days)</button>
+          <button type="button" class="rangebtn" id="rangeBtn-10" onclick="setRange(10)">છેલ્લા 10 દિવસ<br>(10 Days)</button>
+          <button type="button" class="rangebtn" id="rangeBtn-3650" onclick="setRange(3650)">બધા<br>(All)</button>
+        </div>
+        <div class="hint" id="rangeInfo"></div>
+        <button type="button" class="btn" id="printTodayBtn" onclick="printOrders('today')">🖨️ આજના ઓર્ડર પ્રિન્ટ કરો (Print Today's Orders)</button>
+        <button type="button" class="btn" id="printListedBtn" onclick="printOrders('listed')">🖨️ પસંદ કરેલા ઓર્ડર પ્રિન્ટ (Print Listed Orders)</button>
         <div class="hint">નોંધ: બધા ગ્રાહકોના ઓર્ડર અહીં એક જ જગ્યાએ આવશે અને પ્રિન્ટ પણ અહીંથી જ થશે. (All customer orders land here in one inbox and print from here.)</div>
         <div id="adminOrders"></div>
       </div>
@@ -323,6 +349,14 @@ body>*:not(#printArea){display:none!important}
 <button class="cartbar" id="cartBar" onclick="toggleCart()">🛒 કાર્ટ જુઓ (View Cart) — ₹0</button>
 
 <div id="printArea"></div>
+<div id="printSheet">
+  <div class="ps-bar">
+    <button type="button" class="btn" onclick="printSheetPrint()">🖨️ પ્રિન્ટ કરો (Print)</button>
+    <button type="button" class="btn white" onclick="closePrintSheet()">✕ બંધ કરો (Close)</button>
+  </div>
+  <div class="hint">iPhone પર પ્રિન્ટ ન ખુલે તો: આ પેજ Safari માં ખોલો → Share (⬆️) → Print. (If print does not open on iPhone, open this page in Safari → Share → Print.)</div>
+  <div id="printSheetBody"></div>
+</div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -389,7 +423,7 @@ function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     localOrders=load("rkm_orders",[]), orders=[], customer=load("rkm_customer",null), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
-var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="";
+var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1;
 /* Firebase state */
 var FB_CONFIG={apiKey:"AIzaSyDBsxyC6om-7FPwVj1rGYK-zZuIrssMxMs",authDomain:"radha-krishna-motors.firebaseapp.com",projectId:"radha-krishna-motors",storageBucket:"radha-krishna-motors.firebasestorage.app",messagingSenderId:"767959085142",appId:"1:767959085142:web:607febd1485d4836250bf7"};
 var ADMIN_EMAILS=["radhakrishnamotors52@gmail.com","jadugar-admin@radhakrishnamotors.in"];
@@ -623,12 +657,20 @@ function buildPrintHtml(label,list){var total=list.reduce(function(s,o){return s
   '<div class="pr-sub">'+esc(label)+" • "+now.toLocaleDateString("en-IN")+" "+now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"</div>"+
   '<div class="pr-sum">કુલ ઓર્ડર (Total Orders): '+list.length+' • કુલ વેચાણ (Total Sale): '+money(total)+"</div></div>"+
   (list.length?list.map(printOrderBlock).join(""):'<div class="pr-empty">કોઈ ઓર્ડર નથી (No orders)</div>')}
-function doPrint(label,list){document.getElementById("printArea").innerHTML=buildPrintHtml(label,list);window.print()}
+function doPrint(label,list){var html=buildPrintHtml(label,list);
+  document.getElementById("printArea").innerHTML=html;
+  document.getElementById("printSheetBody").innerHTML=html;
+  var sh=document.getElementById("printSheet");sh.className="open";sh.scrollTop=0;
+  if(document.body)document.body.style.overflow="hidden"}
+function closePrintSheet(){document.getElementById("printSheet").className="";
+  if(document.body)document.body.style.overflow=""}
+function printSheetPrint(){try{window.print()}catch(e){}}
+function setRange(days){orderRangeDays=days;renderAdmin()}
 function printOrders(mode){var list,label;
   if(mode==="today"){var today=new Date();today.setHours(0,0,0,0);
     list=orders.filter(function(o){return new Date(o.date)>=today}).slice().reverse();
     label="આજના ઓર્ડર (Today's Orders)"}
-  else{var days=Number(document.getElementById("orderRange").value),
+  else{var days=orderRangeDays,
       from=new Date(Date.now()-(days-1)*86400000);from.setHours(0,0,0,0);
     list=orders.filter(function(o){return new Date(o.date)>=from}).slice().reverse();
     label=days===1?"આજના ઓર્ડર (Today's Orders)":days===7?"છેલ્લા 7 દિવસના ઓર્ડર (Last 7 Days Orders)":
@@ -774,8 +816,12 @@ function renderAdmin(){if(!adminOK)return;
   document.getElementById("stOrders").textContent=todays.length;
   document.getElementById("stConfirm").textContent=todays.filter(function(o){return o.status!=="Received"&&o.status!=="Order Mila"}).length;
   document.getElementById("stSale").textContent=money(todays.reduce(function(s,o){return s+o.total},0));
-  var days=Number(document.getElementById("orderRange").value),from=new Date(Date.now()-(days-1)*86400000);from.setHours(0,0,0,0);
+  var days=orderRangeDays,from=new Date(Date.now()-(days-1)*86400000);from.setHours(0,0,0,0);
   var list=orders.filter(function(o){return new Date(o.date)>=from}).slice().reverse();
+  [1,7,10,3650].forEach(function(d){var b=document.getElementById("rangeBtn-"+d);
+    if(b)b.className="rangebtn"+(d===days?" on":"")});
+  var ri=document.getElementById("rangeInfo");
+  if(ri)ri.innerHTML="👀 "+(days===1?"આજના ઓર્ડર દેખાય છે (Showing Today's orders)":days===7?"છેલ્લા 7 દિવસના ઓર્ડર દેખાય છે (Showing last 7 days)":days===10?"છેલ્લા 10 દિવસના ઓર્ડર દેખાય છે (Showing last 10 days)":"બધા ઓર્ડર દેખાય છે (Showing all orders)")+": <b>"+list.length+"</b>";
   document.getElementById("adminOrders").innerHTML=list.length?list.map(function(o){return orderHtml(o,true)}).join("")
     :'<div class="empty">આ સમયમાં કોઈ ઓર્ડર નથી (No orders in this period)</div>';
   document.getElementById("noticeText").value=load("rkm_notice","");
