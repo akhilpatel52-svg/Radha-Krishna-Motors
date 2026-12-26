@@ -112,6 +112,8 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .stat b{font-size:19px;color:#000;display:block}
 .empty{text-align:center;color:var(--grey);padding:26px 10px}
 .adminmenu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.admintop{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.admintop button{background:#fff;color:#000;border:2px solid #57b368;border-radius:13px;padding:15px 6px;font-size:16px;font-weight:800;font-family:inherit;line-height:1.35}
 .adminmenu button{padding:14px 8px;border-radius:13px;border:2px solid var(--darkred);background:#fff;color:#111;font-weight:800;font-family:inherit;font-size:15px;line-height:1.35}
 .adminmenu button.on{background:var(--red);color:#111}
 .adminsec{display:none}.adminsec.on{display:block}
@@ -268,6 +270,10 @@ body>*:not(#printArea){display:none!important}
       <button class="btn white" onclick="closeAdmin()">✕ બંધ કરો (Close)</button>
     </div>
     <div id="adminBody" style="display:none">
+      <div class="admintop">
+        <button type="button" id="adminBackBtn" onclick="backToShop()">🏪 દુકાન પર પાછા (Back to Shop)</button>
+        <button type="button" id="adminLogoutBtn" onclick="adminSignOut()">લોગઆઉટ (Logout)</button>
+      </div>
       <div class="hint"><b>નોંધ:</b> ડેટાબેઝ જોડાયેલો છે — ઓર્ડર, રેટ, સ્ટોક, નોટિસ બધા ગ્રાહકોને <b>લાઈવ</b> દેખાશે.<br><b>Note:</b> Database connected — orders, rates, stock and notice sync <b>live</b> for all customers.</div>
       <div class="adminmenu">
         <button id="admBtn-orders" class="on" onclick="showAdminSection('orders')">📦 ઓર્ડર<br>(Orders)</button>
@@ -708,6 +714,7 @@ function closeAdmin(){document.getElementById("adminPanel").classList.remove("op
     document.getElementById(id).style.display=""});
   renderBanners();showTab(adminReturnTab||"shop");
   document.getElementById("mainTabs").scrollIntoView({behavior:"smooth"})}
+function backToShop(){adminReturnTab="shop";closeAdmin()}
 function adminLogin(){var email=document.getElementById("adminEmail").value.trim().toLowerCase(),
     pass=document.getElementById("adminPass").value;
   if(!fbAuth){btnFeedback("loginBtn","ઈન્ટરનેટ નથી, પછી પ્રયાસ કરો (No internet, try again)","લોગિન કરો (Login)");return}
