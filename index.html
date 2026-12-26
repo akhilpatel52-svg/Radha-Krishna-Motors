@@ -129,6 +129,10 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .bill-amount{white-space:nowrap;font-weight:800;color:#000}
 .bill-line{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:14px;font-weight:800;color:#000}
 .bill-total{display:flex;justify-content:space-between;gap:12px;padding:8px 0 2px;border-top:2px dashed #57b368;font-size:18px;font-weight:800;color:#000}
+.bill-shopnote{background:#eef9ef;border:1.5px solid #57b368;border-radius:10px;padding:9px 11px;font-size:13.5px;font-weight:800;margin-top:8px;text-align:left;line-height:1.6;color:#000;white-space:pre-wrap;word-break:break-word}
+.noteedit{margin-top:10px;border:2px solid #8fd694;border-radius:12px;padding:10px}
+.noteedit label{font-size:14px}
+.noteedit textarea{margin-top:6px}
 .bill-note{background:#fff8e1;border:1px solid #e6c65c;border-radius:10px;padding:8px 10px;font-size:12.5px;font-weight:800;margin-top:8px;text-align:center}
 .qtyedit{margin-top:10px;border:2px solid #8fd694;border-radius:12px;padding:10px}
 .qtyedit .adminitem{grid-template-columns:1fr 90px}
@@ -186,6 +190,7 @@ button.stat{font-family:inherit;color:#111;border:2px solid var(--darkred);width
 #printSheetBody .pr-table .pr-num{text-align:right;white-space:nowrap}
 #printSheetBody .pr-totals{font-size:14px;line-height:1.75;text-align:right}
 #printSheetBody .pr-grand{font-size:17px;font-weight:800;border-top:2px solid #000;padding-top:6px;margin-top:6px}
+#printSheetBody .pr-note{border:1.5px solid #000;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:13.5px;font-weight:700;line-height:1.65;text-align:left;white-space:pre-wrap;word-break:break-word}
 #printSheetBody .pr-empty{text-align:center;font-size:15px;padding:26px 10px}
 #printArea{display:none}
 @media print{
@@ -208,6 +213,7 @@ body>*:not(#printArea){display:none!important}
 .pr-table .pr-num{text-align:right;white-space:nowrap}
 .pr-totals{font-size:15px;line-height:1.8;text-align:right}
 .pr-totals .pr-grand{font-size:19px;font-weight:800;border-top:2px solid #000;padding-top:6px;margin-top:6px}
+.pr-note{border:1.5px solid #000;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;font-weight:700;line-height:1.7;text-align:left;white-space:pre-wrap;word-break:break-word}
 .pr-empty{text-align:center;font-size:16px;padding:30px 10px}
 }
 
@@ -1046,6 +1052,7 @@ function tellCustomerLink(o){var c=o.customer||{},no=todayNoOf(o);
     lines.push((Number(i.qty)||0)<=0
       ?"❌ "+bl.top+" — સ્ટોકમાં નથી (Out of Stock), મળશે નહીં, પૈસા નહીં લાગે"
       :"• "+bl.top+" — "+i.origQty+" ને બદલે "+i.qty+" nos મોકલ્યા (sent "+i.qty+" instead of "+i.origQty+")")});
+  if(shopNoteOf(o))lines.push("","📝 દુકાનની નોંધ (Shop Note): "+shopNoteOf(o));
   lines.push("","નવું કુલ (New Total): "+money(o.total)+
     " (Delivery: "+(Number(o.delivery)===0?"FREE":money(o.delivery))+")",
     "માલ નીકળતા પહેલા જાણ કરી છે. 🙏 (Informed before dispatch.)");
@@ -1094,6 +1101,22 @@ function doSaveQtyEdit(id,newQtys){var base=null,i;
       for(var j=0;j<orders.length;j++)if(orders[j].id===id)writeOrderRemote(orders[j])})}
   renderAdmin();renderMyOrders();renderCart();
   if(currentCustMobile)showCustomer(currentCustMobile)}
+function shopNoteOf(o){return String(o&&o.shopNote||"").trim()}
+function billNoteHtml(o){var n=shopNoteOf(o);
+  return n?'<div class="bill-shopnote">📝 દુકાનની નોંધ (Shop Note):<br>'+esc(n)+'</div>':""}
+function noteEditHtml(o){return '<div class="noteedit"><label>📝 નોંધ (Note) — બિલમાં જોડવા માટે</label>'+
+  '<div class="hint">કંઈ લખવું હોય તો અહીં લખો, બિલમાં કુલની નીચે દેખાશે. ખાલી કરીને સેવ કરો તો નોંધ હટી જશે.<br>(Write anything here — it shows on the bill below the total. Save empty to remove the note.)</div>'+
+  '<textarea id="note-'+o.id+'" rows="2" placeholder="અહીં નોંધ લખો (Write note here)">'+esc(o.shopNote||"")+'</textarea>'+
+  '<button class="btn" onclick="saveShopNote(\''+o.id+'\')">💾 નોંધ સેવ કરો (Save Note)</button></div>'}
+function saveShopNote(id){var el=document.getElementById("note-"+id);
+  var note=el?String(el.value||"").trim():"";
+  [orders,localOrders,remoteMine,remoteAll||[]].forEach(function(list){
+    list.forEach(function(o){if(o.id===id)o.shopNote=note})});
+  save("rkm_orders",localOrders);refreshOrders();
+  if(fbDb){fbDb.collection("orders").doc(id).update({shopNote:note}).catch(function(){
+    for(var j=0;j<orders.length;j++)if(orders[j].id===id)writeOrderRemote(orders[j])})}
+  renderAdmin();renderMyOrders();renderCart();
+  if(currentCustMobile)showCustomer(currentCustMobile)}
 function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
   var hideAmounts=!admin&&isApprovalGated(),no=todayNoOf(o);
   var subtotal=o.subtotal!=null?Number(o.subtotal):Math.max((Number(o.total)||0)-(Number(o.delivery)||0),0);
@@ -1113,8 +1136,8 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
     '<button class="btn" onclick="printOneOrder(\''+o.id+'\')">🖨️ પ્રિન્ટ (Print)</button>'+
     (isConfirmedOrder(o)?'<button class="btn" onclick="saveBillPdf(\''+o.id+'\')">📄 બિલ સેવ કરો (Save PDF)</button>':"")+
     '<button class="btn white" onclick="toggleQtyEdit(\''+o.id+'\')">✏️ જથ્થો બદલો (Edit Qty)</button>'+
-    qtyEditHtml(o)+
-    (qtyChanges(o).length&&c.mobile?'<a class="btn green" href="'+tellCustomerLink(o)+'" target="_blank" rel="noopener">📲 ગ્રાહકને જણાવો (Tell Customer on WhatsApp)</a>':"")+
+    qtyEditHtml(o)+noteEditHtml(o)+
+    ((qtyChanges(o).length||shopNoteOf(o))&&c.mobile?'<a class="btn green" href="'+tellCustomerLink(o)+'" target="_blank" rel="noopener">📲 ગ્રાહકને જણાવો (Tell Customer on WhatsApp)</a>':"")+
     '<button class="btn white" onclick="removeOrder(\''+o.id+'\',this)">🗑 ઓર્ડર કાઢો (Remove Order)</button></div>':"";
   return '<div class="order bill">'+
     '<div class="bill-head"><div class="bill-shop">Radha Krishna Motors</div>'+
@@ -1130,6 +1153,7 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
     '<div class="bill-status">'+statusIcon+" "+esc(STATUS_GU[o.status]||o.status)+"</div>"+
     '<div class="bill-steps">'+statusProgress(o.status)+"</div>"+
     '<div class="bill-items">'+items+"</div>"+totals+
+    billNoteHtml(o)+
     (qtyChanges(o).length?'<div class="bill-note">✏️ જથ્થો દુકાને બદલ્યો છે — ઉપર નવું બિલ જુઓ (Quantity updated by shop — see updated bill above)</div>':"")+
     (admin?adminControls:
       ((!hideAmounts&&isConfirmedOrder(o))?'<button class="btn" onclick="saveBillPdf(\''+o.id+'\')">📄 બિલ સેવ કરો (Save PDF)</button>':"")+
@@ -1153,7 +1177,8 @@ function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf
   'ડિલિવરી (Delivery): '+(Number(o.delivery)===0?"FREE":money(Number(o.delivery)||0))+"<br>"+
   '<div class="pr-grand">કુલ (Grand Total): '+money(Number(o.total)||0)+"</div>"+
   'પેમેન્ટ (Payment): '+esc(o.payment||"—")+"<br>"+
-  'સ્ટેટસ (Status): '+esc(STATUS_GU[o.status]||o.status||"—")+"</div></div>"}
+  'સ્ટેટસ (Status): '+esc(STATUS_GU[o.status]||o.status||"—")+"</div>"+
+  (shopNoteOf(o)?'<div class="pr-note">📝 દુકાનની નોંધ (Shop Note):<br>'+esc(shopNoteOf(o))+'</div>':"")+"</div>"}
 function buildPrintHtml(label,list){var total=list.reduce(function(s,o){return s+(Number(o.total)||0)},0);
   var now=new Date();
   return '<div class="pr-head"><h1>Radha Krishna Motors — Sanand, Ahmedabad</h1>'+
@@ -1544,7 +1569,7 @@ function docToOrder(doc){var d=doc.data()||{};
   if(!cust.mobile&&d.mobile)cust.mobile=d.mobile;
   return{id:doc.id,date:date,customer:cust,items:d.items||[],subtotal:Number(d.subtotal)||0,
     delivery:Number(d.delivery)||0,total:Number(d.total)||0,payment:d.payment||"COD",
-    status:d.status||"Order Mila",location:d.location||"",
+    status:d.status||"Order Mila",location:d.location||"",shopNote:d.shopNote||"",
     todayNo:Number(d.todayNo)>0?Number(d.todayNo):null,todayNoPending:!!d.todayNoPending}}
 function dateStrOf(d){var m=("0"+(d.getMonth()+1)).slice(-2),day=("0"+d.getDate()).slice(-2);
   return d.getFullYear()+"-"+m+"-"+day}
@@ -1554,7 +1579,7 @@ function writeOrderRemote(order){if(!fbDb||!order)return;
     mobile:String(c.mobile||""),address:c.address||"",location:order.location||"",
     customer:{code:c.code||"",name:c.name||"",garage:c.garage||"",mobile:String(c.mobile||""),address:c.address||""},
     items:order.items,subtotal:order.subtotal,delivery:order.delivery,total:order.total,
-    payment:order.payment,status:order.status,date:order.date,dateStr:dateStrOf(now),
+    payment:order.payment,status:order.status,shopNote:order.shopNote||"",date:order.date,dateStr:dateStrOf(now),
     todayNo:Number(order.todayNo)>0?Number(order.todayNo):null,todayNoPending:!!order.todayNoPending};
   try{payload.createdAt=firebase.firestore.FieldValue.serverTimestamp()}catch(e){}
   fbDb.collection("orders").doc(order.id).set(payload,{merge:true}).catch(function(){})}
