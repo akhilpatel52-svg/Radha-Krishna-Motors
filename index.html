@@ -472,6 +472,12 @@ var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("r
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
 var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, installBarPrevDisplay="";
 var adminRevealed=false, titleTaps=0, titleTapTimer=null;
+/* Separate owner Admin link: ?admin=1 or #admin reveals Admin and opens it.
+   Normal customer link keeps Admin hidden; 5-tap entry stays as backup. */
+function adminLinkRequested(){try{var q=(window.location&&window.location.search)||"",
+    h=(window.location&&window.location.hash)||"";
+  return /(?:^|[?&])admin=1(?:&|$)/.test(q)||h==="#admin"}catch(e){return false}}
+var adminViaLink=adminLinkRequested();
 function savedAdminEmail(){try{return localStorage.getItem("rkmAdminEmail")||""}catch(e){return ""}}
 function rememberAdminEmail(email){try{localStorage.setItem("rkmAdminEmail",String(email||"").toLowerCase())}catch(e){}
   updateAdminVisibility()}
@@ -1391,6 +1397,8 @@ function initFirebase(){if(typeof firebase==="undefined"){markFbUnavailable();re
   },function(){});
   fbAuth.onAuthStateChanged(function(user){
     if(user&&isAdminEmail(user.email)){adminOK=true;rememberAdminEmail(user.email);startAdminListeners();updateApprovalUI();render();renderCart();
+      if(adminIsOpen()){document.getElementById("adminLogin").style.display="none";
+        document.getElementById("adminBody").style.display="block";showAdminSection("orders");renderAdmin()}
       if(!metaExists){fbDb.collection("meta").doc("settings").get().then(function(doc){
         if(!doc.exists)saveMeta()}).catch(function(){})}}
     else if(!user){adminOK=false;updateAdminVisibility();updateApprovalUI();render();renderCart()}
@@ -1398,10 +1406,12 @@ function initFirebase(){if(typeof firebase==="undefined"){markFbUnavailable();re
   });
   if(customer&&customer.mobile)syncCustomer(customer)}
 
+if(adminViaLink)adminRevealed=true;
 updateAdminVisibility();updateLoginButton();
 refreshOrders();renderBanners();setBlockedUI(customerBlocked);updateApprovalUI();render();renderCart();renderMyOrders();
 initFirebase();
-if(!customer||!customer.mobile)openDetailsForm();
+if(adminViaLink)openAdmin();
+else if(!customer||!customer.mobile)openDetailsForm();
 </script>
 
 <script>
