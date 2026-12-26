@@ -139,6 +139,8 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .steps{font-size:12px;color:var(--grey);margin-top:6px;line-height:1.6}
 .adminitem{display:grid;grid-template-columns:1fr 90px 76px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .adminitem input{padding:8px}
+.adminitem.pending{background:#eef9ef;border-radius:10px;padding-left:6px;padding-right:6px}
+.ratesavebar{position:sticky;bottom:0;background:#fff;padding:10px 0 4px;border-top:2px solid var(--line);margin-top:12px;z-index:5}
 .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
 .stat{background:var(--soft);border-radius:12px;padding:10px;text-align:center}
 .stat b{font-size:19px;color:#000;display:block}
@@ -369,10 +371,13 @@ body>*:not(#printArea){display:none!important}
 
       <div class="adminsec" id="sec-rates">
         <h2>રેટ અને સ્ટોક (Rate &amp; Stock)</h2>
-        <div class="hint">રેટ/સ્ટોક બદલો, પછી નીચે <b>Save Changes</b> દબાવો — એક જ વાર PIN માંગશે. PIN ખોટો હોય તો બધું પહેલા જેવું જ રહેશે, કંઈ સેવ નહીં થાય.<br>(Change rates/stock, then press Save Changes — PIN asked once. Wrong PIN = nothing saved, all stays as before.)</div>
+        <div class="hint">જેટલા બદલાવ કરવા હોય એટલા કરો — <b>Save Changes</b> દબાવ્યા વગર કંઈ સેવ નહીં થાય. દરેક Save પર PIN માંગશે, દર વખતે. PIN ખોટો હોય તો બધું પહેલા જેવું જ રહેશે, કંઈ સેવ નહીં થાય.<br>(Make all your changes — nothing saves until you press Save Changes. PIN is asked on EVERY save, every time. Wrong PIN = nothing saved, all stays as before.)</div>
+        <input class="search" id="rateSearch" placeholder="🔍 પ્રોડક્ટ શોધો / Search product — Activa, 6301, plug, chain..." oninput="renderAdminProducts()">
         <div id="adminProducts"></div>
+        <div class="ratesavebar">
         <button class="btn" id="rateSaveBtn" onclick="saveRateChanges()">💾 બદલાવ સેવ કરો (Save Changes)</button>
         <button class="btn white" id="rateDiscardBtn" onclick="discardRateChanges()">બદલાવ કાઢો (Discard Changes)</button>
+        </div>
       </div>
 
       <div class="adminsec" id="sec-add">
@@ -1118,8 +1123,9 @@ function openAdmin(){var el=document.getElementById("adminPanel");
 /* Admin change-PIN: hash only in meta/settings (adminPinHash), never plain.
    Protects rate/stock/add-product/notice/banner/customer confirm-block-remove
    (and clear-test-data). Order status intentionally has NO PIN (daily work).
-   PIN is asked on EVERY protected change — no session unlock/remember. */
-var adminPinHash=load("rkm_admin_pin_hash",null),pinUnlockUntil=0,pinPending=null;
+   PIN is asked on EVERY protected save — never remembered, no session
+   unlock, not even for the very next save or after leaving/returning. */
+var adminPinHash=load("rkm_admin_pin_hash",null),pinPending=null;
 function hashPin(pin){pin="rkm-admin-pin:"+String(pin);
   if(window.crypto&&crypto.subtle&&crypto.subtle.digest&&window.TextEncoder){
     return crypto.subtle.digest("SHA-256",new TextEncoder().encode(pin)).then(function(buf){
@@ -1129,10 +1135,12 @@ function hashPin(pin){pin="rkm-admin-pin:"+String(pin);
 function hashPinFallback(str){var h1=5381,h2=52711,i;
   for(i=0;i<str.length;i++){var c=str.charCodeAt(i);h1=((h1<<5)+h1+c)>>>0;h2=((h2<<5)+h2+c)>>>0}
   return "fb:"+h1.toString(16)+h2.toString(16)}
-function pinUnlocked(){return !adminPinHash}
 var pinPendingCancel=null;
 function requireAdminPin(what,fn,onCancel){
-  if(pinUnlocked()){fn();return true}
+  /* Reload hash from device storage in case memory copy was lost —
+     a set PIN must never silently stop being asked. */
+  if(!adminPinHash)adminPinHash=load("rkm_admin_pin_hash",null);
+  if(!adminPinHash){fn();return true}
   pinPending=fn;pinPendingCancel=onCancel||null;
   document.getElementById("pinWhat").textContent=what+" — બદલાવ માટે PIN જોઈએ (PIN needed for this change)";
   document.getElementById("pinError").textContent="";
@@ -1173,7 +1181,7 @@ function setAdminPin(){var np=document.getElementById("pinNew").value.trim();
 function removeAdminPin(){if(!adminPinHash)return;
   hashPin(document.getElementById("pinOld").value.trim()).then(function(h){
     if(h!==adminPinHash){btnFeedback("pinRemoveBtn","❌ જૂનો PIN ખોટો છે (Wrong old PIN)","PIN કાઢો (Remove PIN)");return}
-    adminPinHash=null;pinUnlockUntil=0;save("rkm_admin_pin_hash",null);saveMeta();
+    adminPinHash=null;save("rkm_admin_pin_hash",null);saveMeta();
     document.getElementById("pinOld").value="";document.getElementById("pinNew").value="";
     updatePinSettingsUI();
     btnFeedback("pinRemoveBtn","✅ PIN કાઢી નાખ્યો (PIN removed)","PIN કાઢો (Remove PIN)")})}
@@ -1206,7 +1214,7 @@ function adminLogin(){var email=document.getElementById("adminEmail").value.trim
     if(!metaExists)saveMeta();
   }).catch(function(){
     btnFeedback("loginBtn","Email કે password ખોટો છે (Wrong email or password)","લોગિન કરો (Login)")})}
-function adminSignOut(){adminOK=false;pinUnlockUntil=0;pinPending=null;remoteAll=null;remoteCustomers=[];
+function adminSignOut(){adminOK=false;pinPending=null;pinPendingCancel=null;remoteAll=null;remoteCustomers=[];
   if(unsubAdminOrders){unsubAdminOrders();unsubAdminOrders=null}
   if(unsubAdminCust){unsubAdminCust();unsubAdminCust=null}
   refreshOrders();
@@ -1336,33 +1344,51 @@ function renderAdmin(){if(!adminOK)return;
   document.getElementById("noticeText").value=load("rkm_notice","");
   document.getElementById("bannerText").value=load("rkm_banners",DEFAULT_BANNERS).join("\n");
   document.getElementById("npCatList").innerHTML=allCategories().slice(1).map(function(c){return "<option value=\""+esc(c)+"\"></option>"}).join("");
-  document.getElementById("adminProducts").innerHTML=products().map(function(p){
-    return p.variants.map(function(v){var k=vkey(p.id,v.label);
-      return '<div class="adminitem"><span>'+esc(itemName(p,v))+"<br><small>Min "+p.min+"</small></span>"+
-      '<input type="number" value="'+((typeof pendingRateEdits!=="undefined"&&pendingRateEdits[k]&&pendingRateEdits[k].rate!=null)?pendingRateEdits[k].rate:rateOf(p,v))+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
-      '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(((typeof pendingRateEdits!=="undefined"&&pendingRateEdits[k]&&pendingRateEdits[k].oos!=null)?pendingRateEdits[k].oos:isOOS(p,v))?"checked":"")+
-      ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>"}).join("")}).join("");renderCustomers()}
+  renderAdminProducts();renderCustomers()}
+/* Rate & Stock list with search. Pending edits live in pendingRateEdits
+   (separate from the list), so searching/clearing never loses them. */
+function renderAdminProducts(){var el=document.getElementById("adminProducts");if(!el)return;
+  var qEl=document.getElementById("rateSearch"),q=(qEl?qEl.value:"").trim().toLowerCase(),rows=[];
+  products().forEach(function(p){
+    p.variants.forEach(function(v){var k=vkey(p.id,v.label);
+      var hay=(p.name+" "+(p.vehicle||"")+" "+(p.brand||"")+" "+(p.cat||"")+" "+(CAT_GU[p.cat]||"")+" "+v.label).toLowerCase();
+      if(q&&hay.indexOf(q)<0)return;
+      var pend=(typeof pendingRateEdits!=="undefined"&&pendingRateEdits[k])?pendingRateEdits[k]:null;
+      rows.push('<div class="adminitem'+(pend?" pending":"")+'"><span>'+esc(itemName(p,v))+"<br><small>Min "+p.min+
+        (pend?" &nbsp;✏️ <b>સેવ બાકી (unsaved)</b>":"")+"</small></span>"+
+      '<input type="number" value="'+((pend&&pend.rate!=null)?pend.rate:rateOf(p,v))+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
+      '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(((pend&&pend.oos!=null)?pend.oos:isOOS(p,v))?"checked":"")+
+      ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>")})});
+  el.innerHTML=rows.length?rows.join("")
+    :'<div class="empty">કંઈ મળ્યું નથી (No product found) — બીજું નામ લખો (try another name)</div>';
+  updateRateSaveBtn()}
 /* Rate & Stock batch save: edits collect in pendingRateEdits (nothing saved
-   yet), Save Changes asks PIN ONCE for the whole batch. Wrong PIN or Cancel
-   discards ALL pending edits and re-renders old values — no partial save. */
+   yet). Pressing Save Changes asks PIN — on EVERY save, never remembered,
+   even immediately after a previous save or after leaving and returning.
+   Wrong PIN = nothing saved. Cancel discards ALL pending edits and
+   re-renders old values — no partial save. */
 var pendingRateEdits={};
+function updateRateSaveBtn(){var b=document.getElementById("rateSaveBtn");if(!b)return;
+  var n=Object.keys(pendingRateEdits).length;
+  b.textContent="💾 બદલાવ સેવ કરો (Save Changes)"+(n?" — "+n+" બદલાવ બાકી (pending)":"")}
 function markRateEdit(id,label,field,val){var k=vkey(id,label);
   pendingRateEdits[k]=pendingRateEdits[k]||{};pendingRateEdits[k][field]=val;
-  var b=document.getElementById("rateSaveBtn");
-  if(b)b.textContent="💾 બદલાવ સેવ કરો (Save Changes) — "+Object.keys(pendingRateEdits).length+" બદલાવ (changes)"}
+  updateRateSaveBtn()}
 function setRate(id,label,val){markRateEdit(id,label,"rate",Number(val))}
 function setOOS(id,label,val){markRateEdit(id,label,"oos",!!val)}
-function discardRateChanges(){pendingRateEdits={};renderAdmin()}
+function discardRateChanges(){pendingRateEdits={};renderAdmin();updateRateSaveBtn()}
 function saveRateChanges(){
   if(!Object.keys(pendingRateEdits).length){
     btnFeedback("rateSaveBtn","કોઈ બદલાવ નથી (No changes)","💾 બદલાવ સેવ કરો (Save Changes)");return}
+  var batch=pendingRateEdits;
   requireAdminPin("રેટ/સ્ટોક બદલાવ સેવ (Save Rate/Stock Changes)",function(){
-    Object.keys(pendingRateEdits).forEach(function(k){
+    Object.keys(batch).forEach(function(k){
       overrides[k]=overrides[k]||{};
-      if(pendingRateEdits[k].rate!=null)overrides[k].rate=pendingRateEdits[k].rate;
-      if(pendingRateEdits[k].oos!=null)overrides[k].oos=pendingRateEdits[k].oos});
-    pendingRateEdits={};
+      if(batch[k].rate!=null)overrides[k].rate=batch[k].rate;
+      if(batch[k].oos!=null)overrides[k].oos=batch[k].oos});
+    if(pendingRateEdits===batch)pendingRateEdits={};
     save("rkm_overrides",overrides);render();renderCart();renderAdmin();saveMeta();
+    updateRateSaveBtn();
     btnFeedback("rateSaveBtn","✅ બદલાવ સેવ થઈ ગયા (Changes saved)","💾 બદલાવ સેવ કરો (Save Changes)")},
   function(){discardRateChanges()})}
 function setStatus(id,status){orders.forEach(function(o){if(o.id===id)o.status=status});
@@ -1491,7 +1517,12 @@ function applyMeta(d){if(!d)return;metaExists=true;
   if(d.rates)Object.keys(d.rates).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].rate=Number(d.rates[k])});
   if(d.stock)Object.keys(d.stock).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].oos=!!d.stock[k]});
   save("rkm_overrides",overrides);
-  adminPinHash=d.adminPinHash||null;save("rkm_admin_pin_hash",adminPinHash);updatePinSettingsUI();
+  /* Never let a stale meta snapshot (written before the PIN was set)
+     wipe an existing PIN hash — that made PIN stop being asked.
+     Only an explicit remove on this device clears it. */
+  if(d.adminPinHash){adminPinHash=d.adminPinHash;save("rkm_admin_pin_hash",adminPinHash)}
+  else if(!adminPinHash){adminPinHash=load("rkm_admin_pin_hash",null)}
+  updatePinSettingsUI();
   if(typeof d.notice==="string")save("rkm_notice",d.notice);
   if(d.banners&&d.banners.length)save("rkm_banners",d.banners);
   if(d.products&&d.products.length){var seen={};
@@ -1500,6 +1531,7 @@ function applyMeta(d){if(!d)return;metaExists=true;
     added=Object.keys(seen).map(function(k){return seen[k]});save("rkm_added",added)}
   renderBanners();render();renderCart()}
 function saveMeta(){if(!fbDb||!adminOK)return;
+  if(!adminPinHash)adminPinHash=load("rkm_admin_pin_hash",null);
   var rates={},stock={};
   Object.keys(overrides).forEach(function(k){var o=overrides[k]||{};
     if(o.rate!=null)rates[k]=Number(o.rate);stock[k]=!!o.oos});
