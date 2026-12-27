@@ -226,6 +226,17 @@ body>*:not(#printArea){display:none!important}
 .installbar{margin:10px 0 2px}
 .installbtn{width:100%;background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:14px;padding:12px;font-size:16px;font-weight:800;font-family:inherit}
 .installhelp{background:var(--soft);border:1.5px solid var(--darkred);border-radius:12px;padding:11px 13px;margin-top:8px;font-size:14px;line-height:1.55;color:#111}
+.card{cursor:pointer}
+#prodOverlay{z-index:260}
+.prodbox{max-width:520px}
+.prodbox .bigimg{width:100%;max-height:54vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;display:block}
+.prodbox h2{padding-right:52px;margin-top:12px}
+.proddetail{margin:10px 0;border-top:1px dashed var(--line)}
+.proddetail .line{font-size:15px}
+.prodnote{background:#e8f7e9;border:1.5px solid #57b368;border-radius:11px;padding:10px 12px;font-weight:800;text-align:center;margin:10px 0}
+.prodbox .price{margin:8px 0 2px}
+.prodbox .add,.prodbox .qtyrow{margin-top:12px}
+.prodbox .variants{margin:8px 0}
 </style>
 </head>
 <body>
@@ -256,6 +267,12 @@ body>*:not(#printArea){display:none!important}
 <div class="custoverlay" id="profileOverlay">
   <div class="custbox">
     <div id="profileBody"></div>
+  </div>
+</div>
+<div class="custoverlay" id="prodOverlay" onclick="if(event.target===this)closeProduct()">
+  <div class="custbox prodbox" role="dialog" aria-modal="true" aria-label="Product details">
+    <button type="button" class="custclose" aria-label="Close" onclick="closeProduct()">✕</button>
+    <div id="prodBody"></div>
   </div>
 </div>
 <div class="wrap">
@@ -820,14 +837,63 @@ function render(){renderCats();renderCatGrid();
       :'<button class="add" onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+ ઉમેરો (Add "+p.min+")</button>";
     var img=p.img?'<img src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div style="height:150px;display:flex;align-items:center;justify-content:center;font-size:52px;background:#f4f4f4">📦</div>';
     var cl=cardLines(p);
-    return '<div class="card">'+img+'<div class="in"><div class="pname">'+esc(cl.bold)+"</div>"+
+    return '<div class="card" onclick="openProduct(\''+p.id+'\',event)">'+img+'<div class="in"><div class="pname">'+esc(cl.bold)+"</div>"+
       (cl.meta?'<div class="meta">'+esc(cl.meta)+"</div>":"")+(p.note?'<div class="meta"><b>'+esc(p.note)+"</b></div>":"")+varHtml+
       (gated?'<div class="price callrate">'+(customerBlocked?'⛔ એકાઉન્ટ બંધ છે (Account Blocked)':noCust?'👤 લોગિન કરો (Login for Rate)':'⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)')+'</div>'
         :!hasRate(p,v)?'<div class="price callrate">📞 રેટ માટે કૉલ કરો (Call for Rate)</div>'
         :'<div class="price">'+money(rateOf(p,v))+" <small>"+((p.pack||1)>1?"/ "+p.pack+" nos":"/ 1 nos")+"</small></div>")+
       (gated?"":'<div class="minq">ઓછામાં ઓછા (Min): '+p.min+" nos</div>")+action+"</div></div>"}).join("");
-  renderCartBar()}
+  if(openProdId)renderProductPopup();renderCartBar()}
 function pickVar(id,i){selVar[id]=i;render()}
+/* Product detail popup (2026-12-27): card/photo tap -> big full photo
+   (object-fit:contain, design crop nahi hota) + poori detail.
+   ✕ ya bahar tap se band. Rate-hidden/approval aur blank-rate
+   Call for Rate rules card jaisi hi. */
+var openProdId=null;
+function openProduct(id,ev){
+  if(ev&&ev.target&&ev.target.closest&&ev.target.closest("button,a,input,select,textarea,label"))return;
+  if(!findP(id))return;
+  openProdId=id;renderProductPopup();
+  document.getElementById("prodOverlay").style.display="flex";
+  document.body.style.overflow="hidden"}
+function closeProduct(){openProdId=null;
+  var o=document.getElementById("prodOverlay");if(o)o.style.display="none";
+  document.body.style.overflow=""}
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&openProdId)closeProduct()});
+function pickVarPopup(i){if(!openProdId)return;selVar[openProdId]=i;render()}
+function changeQtyPopup(dir){var p=openProdId?findP(openProdId):null;if(!p)return;
+  changeQty(p.id,selVariant(p).label,dir)}
+function renderProductPopup(){var body=document.getElementById("prodBody");if(!body||!openProdId)return;
+  var p=findP(openProdId);if(!p){closeProduct();return}
+  var v=selVariant(p),oos=isOOS(p,v),qty=cart[vkey(p.id,v.label)]||0;
+  var gated=isApprovalGated(),noCust=!customer||!customer.mobile;
+  var cl=cardLines(p);
+  var varHtml=p.variants.length>1?'<div class="variants">'+p.variants.map(function(x,i){
+    return '<button class="var'+(x.label===v.label?" on":"")+'" onclick="pickVarPopup('+i+')">'+esc(x.label)+"</button>"}).join("")+"</div>":"";
+  var action=gated?(customerBlocked?'<button class="add" disabled>⛔ ઓર્ડર બંધ છે (Ordering Blocked)</button>'
+    :noCust?'<button class="add" onclick="closeProduct();openDetailsForm()">🔒 લોગિન કરો (Login to Order)</button>'
+    :'<button class="add" disabled>🔒 કન્ફર્મ પછી ઓર્ડર (Order after Confirmation)</button>')
+    :!hasRate(p,v)?'<a class="add" style="display:block;text-align:center;text-decoration:none" href="tel:+918128146802">📞 રેટ માટે કૉલ કરો (Call for Rate)</a>'
+    :oos?'<div class="oos">સ્ટોક નથી (Out of Stock)</div><button class="add" disabled>Out of Stock</button>'
+    :qty>0?'<div class="qtyrow"><button onclick="changeQtyPopup(-1)">−</button><b>'+qty+' nos</b><button onclick="changeQtyPopup(1)">+</button></div>'
+    :'<button class="add" onclick="changeQtyPopup(1)">+ કાર્ટમાં ઉમેરો (Add to Cart '+p.min+')</button>';
+  var img=p.img?'<img class="bigimg" src="'+esc(p.img)+'" alt="'+esc(p.name)+'">'
+    :'<div class="bigimg" style="height:220px;display:flex;align-items:center;justify-content:center;font-size:72px;background:#f4f4f4">📦</div>';
+  var rows="";
+  if(p.vehicle)rows+='<div class="line"><span>ગાડી (Vehicle)</span><b>'+esc(p.vehicle)+"</b></div>";
+  rows+='<div class="line"><span>પ્રોડક્ટ (Product)</span><b>'+esc(p.name)+"</b></div>";
+  rows+='<div class="line"><span>કેટેગરી (Category)</span><b>'+esc(catLabel(p.cat))+"</b></div>";
+  if(p.brand&&p.brand!=="General")rows+='<div class="line"><span>બ્રાન્ડ (Brand)</span><b>'+esc(p.brand)+"</b></div>";
+  if(v.label)rows+='<div class="line"><span>પસંદગી (Option)</span><b>'+esc(v.label)+"</b></div>";
+  if(!gated)rows+='<div class="line"><span>ઓછામાં ઓછા (Min Qty)</span><b>'+p.min+" nos</b></div>";
+  body.innerHTML=img+"<h2>"+esc(cl.bold)+"</h2>"
+    +(cl.meta?'<div class="meta">'+esc(cl.meta)+"</div>":"")
+    +(p.note?'<div class="prodnote">✅ '+esc(p.note)+"</div>":"")
+    +varHtml
+    +(gated?'<div class="price callrate">'+(customerBlocked?'⛔ એકાઉન્ટ બંધ છે (Account Blocked)':noCust?'👤 લોગિન કરો (Login for Rate)':'⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)')+"</div>"
+      :!hasRate(p,v)?'<div class="price callrate">📞 રેટ માટે કૉલ કરો (Call for Rate)</div>'
+      :'<div class="price">'+money(rateOf(p,v))+" <small>"+((p.pack||1)>1?"/ "+p.pack+" nos":"/ 1 nos")+"</small></div>")
+    +'<div class="proddetail">'+rows+"</div>"+action}
 function hasRate(p,v){if(!p.norate)return true;var o=overrides[vkey(p.id,v.label)];return !!(o&&Number(o.rate)>0)}
 function changeQty(id,label,dir){if(isApprovalGated()){if(!customer||!customer.mobile)openDetailsForm();else updateApprovalUI();return}var p=findP(id);if(!p)return;var vv=null;p.variants.forEach(function(x){if(x.label===label)vv=x});if(vv&&!hasRate(p,vv))return;emptyCartArm=false;var k=vkey(id,label),q=cart[k]||0,st=p.step||p.min;
   q=dir>0?(q===0?p.min:q+st):q-st;if(q<p.min)delete cart[k];else cart[k]=q;save("rkm_cart",cart);render();renderCart()}
