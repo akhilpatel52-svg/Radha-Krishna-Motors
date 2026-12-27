@@ -386,6 +386,15 @@ header{padding-left:72px}
           <button type="button" class="rangebtn" id="rangeBtn-10" onclick="setRange(10)">છેલ્લા 10 દિવસ<br>(10 Days)</button>
           <button type="button" class="rangebtn" id="rangeBtn-3650" onclick="setRange(3650)">બધા<br>(All)</button>
         </div>
+        <label>સ્ટેટસ પ્રમાણે (By Status)</label>
+        <div class="rangebtns" style="flex-wrap:wrap">
+          <button type="button" class="rangebtn on" id="statusBtn-All" onclick="setStatusTab('All')">બધા<br>(All Orders) <b id="cnt-All">0</b></button>
+          <button type="button" class="rangebtn" id="statusBtn-Pending" onclick="setStatusTab('Pending')">⏳ પેન્ડિંગ<br>(Pending) <b id="cnt-Pending">0</b></button>
+          <button type="button" class="rangebtn" id="statusBtn-Confirm" onclick="setStatusTab('Confirm')">✅ કન્ફર્મ<br>(Confirm) <b id="cnt-Confirm">0</b></button>
+          <button type="button" class="rangebtn" id="statusBtn-Packed" onclick="setStatusTab('Packed')">📦 પેક<br>(Packed) <b id="cnt-Packed">0</b></button>
+          <button type="button" class="rangebtn" id="statusBtn-Out" onclick="setStatusTab('Out')">🚚 ડિલિવરી પર<br>(Out for Delivery) <b id="cnt-Out">0</b></button>
+          <button type="button" class="rangebtn" id="statusBtn-Delivered" onclick="setStatusTab('Delivered')">✔️ મળી ગયો<br>(Delivered) <b id="cnt-Delivered">0</b></button>
+        </div>
         <div class="hint" id="rangeInfo"></div>
         <button type="button" class="btn" id="printTodayBtn" onclick="printOrders('today')">🖨️ આજના ઓર્ડર પ્રિન્ટ કરો (Print Today's Orders)</button>
         <button type="button" class="btn" id="printListedBtn" onclick="printOrders('listed')">🖨️ પસંદ કરેલા ઓર્ડર પ્રિન્ટ (Print Listed Orders)</button>
@@ -723,7 +732,7 @@ function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), minOverrides=load("rkm_mins",{}), prodEdits=load("rkm_prod_edits",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     localOrders=load("rkm_orders",[]), orders=[], customer=restoredCustomer(), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
-var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, installBarPrevDisplay="";
+var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, orderStatusTab="All", installBarPrevDisplay="";
 var adminRevealed=false, titleTaps=0, titleTapTimer=null;
 /* Separate owner Admin link: ?admin=1 or #admin reveals Admin and opens it.
    Normal customer link keeps Admin hidden; 5-tap entry stays as backup. */
@@ -1453,6 +1462,9 @@ function closePrintSheet(){document.getElementById("printSheet").className="";
   if(document.body)document.body.style.overflow=""}
 function printSheetPrint(){try{window.print()}catch(e){}}
 function setRange(days){orderRangeDays=days;renderAdmin()}
+function statusTabOf(o){if(o.status==="Confirm")return "Confirm";if(o.status==="Packed")return "Packed";
+  if(o.status==="Out for delivery")return "Out";if(o.status==="Delivered")return "Delivered";return "Pending"}
+function setStatusTab(t){orderStatusTab=t;renderAdmin()}
 function printOrders(mode){var list,label;
   if(mode==="today"){var today=new Date();today.setHours(0,0,0,0);
     list=orders.filter(function(o){return new Date(o.date)>=today}).slice().reverse();
@@ -1717,13 +1729,19 @@ function renderAdmin(){if(!adminOK)return;
   document.getElementById("stConfirm").textContent=todays.filter(function(o){return o.status!=="Received"&&o.status!=="Order Mila"}).length;
   document.getElementById("stSale").textContent=money(todays.reduce(function(s,o){return s+o.total},0));
   var days=orderRangeDays,from=new Date(Date.now()-(days-1)*86400000);from.setHours(0,0,0,0);
-  var list=orders.filter(function(o){return new Date(o.date)>=from}).slice().reverse();
+  var rangeList=orders.filter(function(o){return new Date(o.date)>=from}).slice().reverse();
+  ["All","Pending","Confirm","Packed","Out","Delivered"].forEach(function(t){
+    var c=document.getElementById("cnt-"+t);
+    if(c)c.textContent=t==="All"?rangeList.length:rangeList.filter(function(o){return statusTabOf(o)===t}).length;
+    var b=document.getElementById("statusBtn-"+t);
+    if(b)b.className="rangebtn"+(t===orderStatusTab?" on":"")});
+  var list=orderStatusTab==="All"?rangeList:rangeList.filter(function(o){return statusTabOf(o)===orderStatusTab});
   [1,7,10,3650].forEach(function(d){var b=document.getElementById("rangeBtn-"+d);
     if(b)b.className="rangebtn"+(d===days?" on":"")});
   var ri=document.getElementById("rangeInfo");
   if(ri)ri.innerHTML="👀 "+(days===1?"આજના ઓર્ડર દેખાય છે (Showing Today's orders)":days===7?"છેલ્લા 7 દિવસના ઓર્ડર દેખાય છે (Showing last 7 days)":days===10?"છેલ્લા 10 દિવસના ઓર્ડર દેખાય છે (Showing last 10 days)":"બધા ઓર્ડર દેખાય છે (Showing all orders)")+": <b>"+list.length+"</b>";
   document.getElementById("adminOrders").innerHTML=list.length?list.map(function(o){return orderHtml(o,true)}).join("")
-    :'<div class="empty">આ સમયમાં કોઈ ઓર્ડર નથી (No orders in this period)</div>';
+    :'<div class="empty">આ સ્ટેટસમાં કોઈ ઓર્ડર નથી (No orders in this status)</div>';
   document.getElementById("noticeText").value=load("rkm_notice","");
   document.getElementById("bannerText").value=load("rkm_banners",DEFAULT_BANNERS).join("\n");
   document.getElementById("npCatList").innerHTML=allCategories().slice(1).map(function(c){return "<option value=\""+esc(c)+"\"></option>"}).join("");
