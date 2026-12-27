@@ -407,7 +407,7 @@ header{padding-left:72px}
         <h2>રેટ અને સ્ટોક (Rate &amp; Stock)</h2>
         <div class="hint">જેટલા બદલાવ કરવા હોય એટલા કરો — <b>Save Changes</b> દબાવ્યા વગર કંઈ સેવ નહીં થાય. દરેક Save પર PIN માંગશે, દર વખતે. PIN ખોટો હોય તો બધું પહેલા જેવું જ રહેશે, કંઈ સેવ નહીં થાય.<br>(Make all your changes — nothing saves until you press Save Changes. PIN is asked on EVERY save, every time. Wrong PIN = nothing saved, all stays as before.)</div>
         <input class="search" id="rateSearch" placeholder="🔍 પ્રોડક્ટ શોધો / Search product — Activa, 6301, plug, chain..." oninput="renderAdminProducts();syncBackNav(false)">
-        <div id="adminProducts"></div>
+        <div id="editProdBox"></div><div id="adminProducts"></div>
         <div class="ratesavebar">
         <button class="btn" id="rateSaveBtn" onclick="saveRateChanges()">💾 બદલાવ સેવ કરો (Save Changes)</button>
         <button class="btn white" id="rateDiscardBtn" onclick="discardRateChanges()">બદલાવ કાઢો (Discard Changes)</button>
@@ -720,7 +720,7 @@ function restoredCustomer(){var c=load("rkm_customer",null);
   return null}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
-var overrides=load("rkm_overrides",{}), minOverrides=load("rkm_mins",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
+var overrides=load("rkm_overrides",{}), minOverrides=load("rkm_mins",{}), prodEdits=load("rkm_prod_edits",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     localOrders=load("rkm_orders",[]), orders=[], customer=restoredCustomer(), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
 var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, installBarPrevDisplay="";
@@ -751,7 +751,9 @@ var fbAuth=null,fbDb=null,remoteMine=[],remoteAll=null,remoteCustomers=[],custom
     customerApproved=a.approved;approvalMobile=String(customer.mobile)}
   var b=load("rkm_blocked",null);
   if(customer&&customer.mobile&&b&&String(b.mobile)===String(customer.mobile))customerBlocked=b.blocked===true})();
-function products(){return BASE_PRODUCTS.concat(added).slice().sort(function(a,b){return (a.sort||99)-(b.sort||99)})}
+function applyProdEdit(p){var e=prodEdits[p.id];if(!e)return p;var c={};Object.keys(p).forEach(function(k){c[k]=p[k]});["name","vehicle","brand","cat","img"].forEach(function(k){if(e[k]!=null)c[k]=e[k]});if(e.removed)c.removed=true;return c}
+function productsAll(){return BASE_PRODUCTS.concat(added).map(applyProdEdit).slice().sort(function(a,b){return (a.sort||99)-(b.sort||99)})}
+function products(){return productsAll().filter(function(p){return !p.removed})}
 function presentCats(){var out=[];products().forEach(function(p){if(p.cat&&out.indexOf(p.cat)<0)out.push(p.cat)});return out}
 function orderedCats(order){var present=presentCats(),out=[];
   order.forEach(function(c){if(present.indexOf(c)>=0&&out.indexOf(c)<0)out.push(c)});
@@ -1730,16 +1732,19 @@ function renderAdmin(){if(!adminOK)return;
    (separate from the list), so searching/clearing never loses them. */
 function renderAdminProducts(){var el=document.getElementById("adminProducts");if(!el)return;
   var qEl=document.getElementById("rateSearch"),q=(qEl?qEl.value:"").trim().toLowerCase(),rows=[];
-  products().forEach(function(p){
-    p.variants.forEach(function(v){var k=vkey(p.id,v.label);
+  productsAll().forEach(function(p){
+    p.variants.forEach(function(v,vi){var k=vkey(p.id,v.label);
       var hay=(p.name+" "+(p.vehicle||"")+" "+(p.brand||"")+" "+(p.cat||"")+" "+(CAT_GU[p.cat]||"")+" "+v.label).toLowerCase();
       if(q&&hay.indexOf(q)<0)return;
       var pend=(typeof pendingRateEdits!=="undefined"&&pendingRateEdits[k])?pendingRateEdits[k]:null;
+      var pendProd=(typeof pendingProdEdits!=="undefined"&&pendingProdEdits[p.id])?pendingProdEdits[p.id]:null;
+      if(pendProd&&!pend)pend={};
       rows.push('<div class="adminitem'+(pend?" pending":"")+'"><span>'+esc(itemName(p,v))+"<br><small>Min "+minOf(p)+
-        (pend?" &nbsp;✏️ <b>સેવ બાકી (unsaved)</b>":"")+"</small></span>"+
+        (pendProd&&pendProd.removed?" &nbsp;🗑️ <b>Remove — Save Changes + PIN baki</b>":pend?" &nbsp;✏️ <b>સેવ બાકી (unsaved)</b>":"")+"</small></span>"+
       '<label style="margin:0;font-size:11px">Min Qty<input type="number" min="1" step="1" value="'+((pend&&pend.min!=null)?pend.min:minOf(p))+'" onchange="setMinQty(\''+p.id+"','"+esc(v.label)+"',this.value)\"></label>"+'<input type="number" value="'+((pend&&pend.rate!=null)?pend.rate:rateOf(p,v))+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
       '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(((pend&&pend.oos!=null)?pend.oos:isOOS(p,v))?"checked":"")+
-      ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>")})});
+      ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label>"+
+      (vi===0?'<span style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap">'+(p.removed?'<b style="color:#c62828">🗑️ Removed (website par nahi dikhta)</b><button class="btn white" style="flex:1" onclick="restoreProduct(\''+p.id+'\')">↩️ Restore</button>':'<button class="btn white" style="flex:1" onclick="openEditProduct(\''+p.id+'\')">✏️ Edit Detail</button><button class="btn white" style="flex:1;color:#c62828" id="rm-'+p.id+'" onclick="removeProductTap(\''+p.id+'\')">🗑️ Remove Product</button>')+'</span>':"")+"</div>")})});
   el.innerHTML=rows.length?rows.join("")
     :'<div class="empty">કંઈ મળ્યું નથી (No product found) — બીજું નામ લખો (try another name)</div>';
   updateRateSaveBtn()}
@@ -1750,24 +1755,76 @@ function renderAdminProducts(){var el=document.getElementById("adminProducts");i
    re-renders old values — no partial save. */
 var pendingRateEdits={};
 function updateRateSaveBtn(){var b=document.getElementById("rateSaveBtn");if(!b)return;
-  var n=Object.keys(pendingRateEdits).length;
+  var n=Object.keys(pendingRateEdits).length+(typeof pendingProdEdits!=="undefined"?Object.keys(pendingProdEdits).length:0);
   b.textContent="💾 બદલાવ સેવ કરો (Save Changes)"+(n?" — "+n+" બદલાવ બાકી (pending)":"")}
 function markRateEdit(id,label,field,val){var k=vkey(id,label);
   pendingRateEdits[k]=pendingRateEdits[k]||{};pendingRateEdits[k][field]=val;
   updateRateSaveBtn()}
 function setRate(id,label,val){markRateEdit(id,label,"rate",Number(val))}
 function setOOS(id,label,val){markRateEdit(id,label,"oos",!!val)} function setMinQty(id,label,val){var m=Math.round(Number(val));if(!(m>=1))m=1;markRateEdit(id,label,"min",m)}
-function discardRateChanges(){pendingRateEdits={};renderAdmin();updateRateSaveBtn()}
+function discardRateChanges(){pendingRateEdits={};pendingProdEdits={};closeEditProduct();renderAdmin();updateRateSaveBtn()}
+
+var pendingProdEdits={}, editProdId=null, removeArmProd={};
+function findPAll(id){var ps=productsAll();for(var i=0;i<ps.length;i++)if(ps[i].id===id)return ps[i];return null}
+function openEditProduct(id){var p=findPAll(id);if(!p)return;editProdId=id;var v=p.variants[0];
+  document.getElementById("editProdBox").innerHTML='<div class="qtyedit"><h3>✏️ Edit: '+esc(itemName(p,v))+'</h3>'+
+  (p.img?'<img src="'+esc(p.img)+'" style="width:120px;height:120px;object-fit:contain;border-radius:10px">':"")+
+  '<label>નામ (Name)</label><input id="epName" value="'+esc(p.name)+'">'+
+  '<label>ગાડી (Vehicle)</label><input id="epVehicle" value="'+esc(p.vehicle||"")+'">'+
+  '<label>બ્રાન્ડ (Brand — General hoy to khali rakho)</label><input id="epBrand" value="'+esc(p.brand||"")+'">'+
+  '<label>કેટેગરી (Category)</label><input id="epCat" list="npCatList" value="'+esc(p.cat)+'">'+
+  '<label>રેટ ₹ (Rate'+(v.label?" — "+esc(v.label):"")+')</label><input id="epRate" type="number" value="'+rateOf(p,v)+'">'+
+  '<label>ઓછામાં ઓછી સંખ્યા (Min Qty)</label><input id="epMin" type="number" min="1" value="'+minOf(p)+'">'+
+  '<label>ફોટો લિંક (Photo URL — khali = juno photo)</label><input id="epImg" placeholder="https://...">'+
+  '<label>અથવા ફોનમાંથી નવો ફોટો (Or new photo from phone)</label><input id="epPhoto" type="file" accept="image/*">'+
+  '<button class="btn" onclick="applyEditProduct()">✏️ Edit Save Karo (Pending — pachhi Save Changes + PIN)</button>'+
+  '<button class="btn white" onclick="closeEditProduct()">✕ Cancel</button></div>';
+  document.getElementById("editProdBox").scrollIntoView({behavior:"smooth"})}
+function closeEditProduct(){editProdId=null;document.getElementById("editProdBox").innerHTML=""}
+function applyEditProduct(){var p=findPAll(editProdId);if(!p)return;
+  var e={name:document.getElementById("epName").value.trim()||p.name,
+    vehicle:document.getElementById("epVehicle").value.trim(),
+    brand:document.getElementById("epBrand").value.trim(),
+    cat:document.getElementById("epCat").value.trim()||p.cat};
+  if(e.brand.toLowerCase()==="general")e.brand="";
+  var url=document.getElementById("epImg").value.trim();if(url)e.img=url;
+  var rate=Number(document.getElementById("epRate").value);
+  if(rate>0)markRateEdit(p.id,p.variants[0].label,"rate",rate);
+  var mn=Math.round(Number(document.getElementById("epMin").value));
+  if(mn>=1)markRateEdit(p.id,p.variants[0].label,"min",mn);
+  var pf=document.getElementById("epPhoto"),file=pf&&pf.files&&pf.files[0];
+  function done(){pendingProdEdits[p.id]=Object.assign({},pendingProdEdits[p.id]||{},e);closeEditProduct();renderAdminProducts();updateRateSaveBtn()}
+  if(!file||typeof FileReader==="undefined"){done();return}
+  var reader=new FileReader();
+  reader.onload=function(){var im=new Image();
+    im.onload=function(){try{var scale=Math.min(1,320/Math.max(im.width,im.height));
+      var cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(im.width*scale));cv.height=Math.max(1,Math.round(im.height*scale));
+      cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);e.img=cv.toDataURL("image/jpeg",0.68)}catch(err){}done()};
+    im.onerror=done;im.src=reader.result};
+  reader.onerror=done;reader.readAsDataURL(file)}
+function removeProductTap(id){var b=document.getElementById("rm-"+id);
+  if(!removeArmProd[id]){removeArmProd[id]=true;if(b)b.textContent="⚠️ Pakku Remove? Fari dabavo (Tap again to remove)";
+    setTimeout(function(){removeArmProd[id]=false;var b2=document.getElementById("rm-"+id);if(b2)b2.textContent="🗑️ Remove Product"},4000);return}
+  removeArmProd[id]=false;
+  pendingProdEdits[id]=Object.assign({},pendingProdEdits[id]||{},{removed:true});
+  renderAdminProducts();updateRateSaveBtn()}
+function restoreProduct(id){pendingProdEdits[id]=Object.assign({},pendingProdEdits[id]||{},{removed:false});
+  renderAdminProducts();updateRateSaveBtn()}
 function saveRateChanges(){
-  if(!Object.keys(pendingRateEdits).length){
+  if(!Object.keys(pendingRateEdits).length&&!Object.keys(pendingProdEdits).length){
     btnFeedback("rateSaveBtn","કોઈ બદલાવ નથી (No changes)","💾 બદલાવ સેવ કરો (Save Changes)");return}
-  var batch=pendingRateEdits;
+  var batch=pendingRateEdits,batchProd=pendingProdEdits;
   requireAdminPin("રેટ/સ્ટોક બદલાવ સેવ (Save Rate/Stock Changes)",function(){
     Object.keys(batch).forEach(function(k){
       overrides[k]=overrides[k]||{};
       if(batch[k].rate!=null)overrides[k].rate=batch[k].rate;
       if(batch[k].oos!=null)overrides[k].oos=batch[k].oos;if(batch[k].min!=null)minOverrides[k.split("|")[0]]=batch[k].min});save("rkm_mins",minOverrides);
+  if(d.prodEdits)Object.keys(d.prodEdits).forEach(function(k){prodEdits[k]=Object.assign({},prodEdits[k]||{},d.prodEdits[k])});save("rkm_prod_edits",prodEdits);
+    Object.keys(batchProd).forEach(function(id){prodEdits[id]=Object.assign({},prodEdits[id]||{},batchProd[id]);
+      if(batchProd[id].removed===false)delete prodEdits[id].removed});
+    save("rkm_prod_edits",prodEdits);
     if(pendingRateEdits===batch)pendingRateEdits={};
+    if(pendingProdEdits===batchProd)pendingProdEdits={};
     save("rkm_overrides",overrides);render();renderCart();renderAdmin();saveMeta();
     updateRateSaveBtn();
     btnFeedback("rateSaveBtn","✅ બદલાવ સેવ થઈ ગયા (Changes saved)","💾 બદલાવ સેવ કરો (Save Changes)")},
@@ -1918,7 +1975,7 @@ function saveMeta(){if(!fbDb||!adminOK)return;
   var rates={},stock={};
   Object.keys(overrides).forEach(function(k){var o=overrides[k]||{};
     if(o.rate!=null)rates[k]=Number(o.rate);stock[k]=!!o.oos});
-  fbDb.collection("meta").doc("settings").set({rates:rates,stock:stock,mins:minOverrides,
+  fbDb.collection("meta").doc("settings").set({rates:rates,stock:stock,mins:minOverrides,prodEdits:prodEdits,
     notice:load("rkm_notice",""),banners:load("rkm_banners",DEFAULT_BANNERS),
     adminPinHash:adminPinHash||null,
     products:added}).then(function(){metaExists=true}).catch(function(){})}
