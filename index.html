@@ -255,18 +255,44 @@ header{padding-left:72px}
 #printSheet .ps-bar{padding-left:58px}
 @media print{#globalBackBtn{display:none!important}}
 /* Admin full-screen panel (2026-12-27): poora panel khulta hai, drawer nahi */
-#adminBackdrop{display:none;position:fixed;inset:0;z-index:8999;background:rgba(0,0,0,.35)}
-#adminBackdrop.open{display:block}
-#adminPanel.open{position:fixed;left:0;top:0;bottom:0;width:min(88vw,430px);z-index:9000;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;border:0;border-radius:0 20px 20px 0;margin:0;padding:calc(16px + env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom)) 16px;box-shadow:6px 0 28px rgba(0,0,0,.35);animation:adminSlide .28s ease-out}
-@keyframes adminSlide{from{transform:translateX(-105%)}to{transform:translateX(0)}}
-#adminPanel>h2{font-size:23px;padding:8px 0 12px 62px;border-bottom:2px solid var(--line);margin-bottom:12px}
-#adminPanel .adminmenu{grid-template-columns:1fr;gap:6px}
-#adminPanel .adminmenu button{text-align:left;padding:15px 16px;border:0;border-radius:13px;background:transparent;font-size:16.5px}
-#adminPanel .adminmenu button.on{background:#8fd694;border:2px solid #57b368}
+#adminPanel.open{position:fixed;inset:0;z-index:9000;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;border:0;border-radius:0;margin:0;padding:calc(14px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom)) 72px}
 .qtyrow2{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;margin:8px 0;background:#fff}
 .qtyrow2 b{font-size:16px}.qtyrow2 .q{font-size:18px;font-weight:800;white-space:nowrap}
 .qtyprod{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
 .qtyprod.on{background:#eef9ef;border-color:#57b368}
+
+/* Admin compact (2026-12-27): sirf Admin panel chhota-chhota, customer same */
+#adminPanel{font-size:13px}
+#adminPanel h2{font-size:16px;margin-bottom:6px}
+#adminPanel h3{font-size:14px;margin:10px 0 4px}
+#adminPanel .adminmenu{gap:6px;margin:6px 0}
+#adminPanel .adminmenu button{padding:8px 6px;font-size:12.5px;border-radius:10px}
+#adminPanel .btn{padding:8px;font-size:13px;border-radius:10px;margin-top:8px}
+#adminPanel button{font-size:12.5px}
+#adminPanel input,#adminPanel select,#adminPanel textarea{padding:7px 9px;font-size:13px;border-radius:9px}
+#adminPanel label{margin:7px 0 3px;font-size:12.5px}
+#adminPanel .hint{padding:6px 8px;font-size:12px;margin:5px 0}
+#adminPanel .stats{gap:6px;margin:6px 0}
+#adminPanel .stat{padding:6px;border-radius:9px;font-size:12px}
+#adminPanel .stat b{font-size:15px}
+#adminPanel .tabs{gap:5px;margin:6px 0}
+#adminPanel .tabs button{padding:7px 4px;font-size:12.5px;border-radius:9px}
+#adminPanel .ordsum{padding:8px 10px;margin-top:7px;border-radius:11px}
+#adminPanel .ordsum-no{font-size:14px}
+#adminPanel .ordsum-total{font-size:15px}
+#adminPanel .ordsum-who{font-size:13px;margin-top:3px}
+#adminPanel .bill{padding:10px;margin:8px 0;border-radius:12px}
+#adminPanel .bill-shop{font-size:16px}
+#adminPanel .bill-no{font-size:14px;padding:6px;margin:3px 0 6px}
+#adminPanel .bill-status{font-size:12px;padding:5px}
+#adminPanel .bill-item,#adminPanel .bill-line{font-size:12.5px;padding:4px 0}
+#adminPanel .bill-total{font-size:15px}
+#adminPanel .order{padding:8px;margin:6px 0;font-size:12.5px}
+#adminPanel .line{padding:4px 0;font-size:12.5px}
+#adminPanel .qtyrow2{padding:7px 9px;margin:5px 0}
+#adminPanel .qtyrow2 b{font-size:13px}#adminPanel .qtyrow2 .q{font-size:14px}
+#adminPanel .qtyprod{padding:7px 9px;margin:5px 0;font-size:12.5px}
+#adminPanel .cat,#adminPanel .chip{padding:5px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -372,7 +398,6 @@ header{padding-left:72px}
     <div id="addToPrev"></div>
   </section>
 
-  <div id="adminBackdrop" onclick="closeAdmin()"></div>
   <section class="panel" id="adminPanel">
     <h2>Admin Panel</h2>
     <div id="adminLogin">
@@ -1546,7 +1571,8 @@ function openAdmin(){var el=document.getElementById("adminPanel");
   if(el.classList.contains("open")){el.scrollTop=0;return}
   adminReturnTab=document.getElementById("ordersView").style.display==="block"?"orders":"shop";
   installBarPrevDisplay=document.getElementById("installBar").style.display;
-  var bd=document.getElementById("adminBackdrop");if(bd)bd.classList.add("open");
+  ["installBar","deliveryLine","blockedBox","approvalBox","banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
+    document.getElementById(id).style.display="none"});
   el.classList.add("open");el.scrollTop=0;if(document.body)document.body.style.overflow="hidden";
   document.getElementById("adminEmail").value=savedAdminEmail();
   document.getElementById("adminLogin").style.display=adminOK?"none":"block";
@@ -1624,7 +1650,6 @@ render();renderCart();renderMyOrders();renderAdmin();updateLoginButton();refresh
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
 btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open");
-  var bd=document.getElementById("adminBackdrop");if(bd)bd.classList.remove("open");
   if(document.body)document.body.style.overflow="";
   ["banners","mainTabs","cartPanel","cartBar","pageFooter","deliveryLine"].forEach(function(id){
     document.getElementById(id).style.display=""});
