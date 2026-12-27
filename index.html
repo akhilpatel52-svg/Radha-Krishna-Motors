@@ -1824,8 +1824,11 @@ function removeProductTap(id){var b=document.getElementById("rm-"+id);
   if(!removeArmProd[id]){removeArmProd[id]=true;if(b)b.textContent="⚠️ Pakku Remove? Fari dabavo (Tap again to remove)";
     setTimeout(function(){removeArmProd[id]=false;var b2=document.getElementById("rm-"+id);if(b2)b2.textContent="🗑️ Remove Product"},4000);return}
   removeArmProd[id]=false;
-  pendingProdEdits[id]=Object.assign({},pendingProdEdits[id]||{},{removed:true});
-  renderAdminProducts();updateRateSaveBtn()}
+  var rp=findPAll(id);
+  requireAdminPin("પ્રોડક્ટ Remove — "+(rp?rp.name:id),function(){
+    prodEdits[id]=Object.assign({},prodEdits[id]||{},{removed:true});
+    save("rkm_prod_edits",prodEdits);render();renderCart();renderAdmin();saveMeta()},
+  function(){renderAdminProducts()})}
 function restoreProduct(id){pendingProdEdits[id]=Object.assign({},pendingProdEdits[id]||{},{removed:false});
   renderAdminProducts();updateRateSaveBtn()}
 function saveRateChanges(){
