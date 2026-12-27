@@ -237,9 +237,16 @@ body>*:not(#printArea){display:none!important}
 .prodbox .price{margin:8px 0 2px}
 .prodbox .add,.prodbox .qtyrow{margin-top:12px}
 .prodbox .variants{margin:8px 0}
+/* Global back arrow (2026-12-27): upar left, har view par.
+   Home par chhupa; category/search/cart/orders/popup/Admin me dikhta hai. */
+#globalBackBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));z-index:10050;width:48px;height:48px;border-radius:50%;border:2px solid #57b368;background:#fff;color:#111;font-size:30px;font-weight:800;line-height:1;display:none;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,.28);font-family:inherit;padding:0 0 3px}
+header{padding-left:72px}
+#printSheet .ps-bar{padding-left:58px}
+@media print{#globalBackBtn{display:none!important}}
 </style>
 </head>
 <body>
+<button type="button" id="globalBackBtn" aria-label="પાછા જાઓ (Go Back)" title="પાછા (Back)" onclick="backArrowTap()">←</button>
 <header>
   <div class="headrow">
     <div><h1 id="shopTitle" onclick="titleTap()">Radha Krishna Motors</h1><p>ટુ-વ્હીલર ઓટો પાર્ટ્સ • Two-Wheeler Auto Parts • Sanand, Ahmedabad</p></div>
@@ -292,7 +299,7 @@ body>*:not(#printArea){display:none!important}
   <div class="deliveryline" id="deliveryLine">અત્યારે જ ઓર્ડર કરો અને મેળવો તમારી ડિલિવરી આજે જ અથવા કાલે.<span>Order now and get your delivery today or tomorrow.</span></div>
 
   <section id="shopView">
-    <input class="search" id="search" placeholder="🔍 શોધો / Search — Activa, 6301, plug, chain..." oninput="render()">
+    <input class="search" id="search" placeholder="🔍 શોધો / Search — Activa, 6301, plug, chain..." oninput="render();syncBackNav(false)">
     <div class="tabs" id="viewTabs">
       <button id="viewProducts" class="on" onclick="setView('products')">પ્રોડક્ટ્સ (Products)</button>
       <button id="viewAll" onclick="setView('all')">બધા (All)</button>
@@ -399,7 +406,7 @@ body>*:not(#printArea){display:none!important}
       <div class="adminsec" id="sec-rates">
         <h2>રેટ અને સ્ટોક (Rate &amp; Stock)</h2>
         <div class="hint">જેટલા બદલાવ કરવા હોય એટલા કરો — <b>Save Changes</b> દબાવ્યા વગર કંઈ સેવ નહીં થાય. દરેક Save પર PIN માંગશે, દર વખતે. PIN ખોટો હોય તો બધું પહેલા જેવું જ રહેશે, કંઈ સેવ નહીં થાય.<br>(Make all your changes — nothing saves until you press Save Changes. PIN is asked on EVERY save, every time. Wrong PIN = nothing saved, all stays as before.)</div>
-        <input class="search" id="rateSearch" placeholder="🔍 પ્રોડક્ટ શોધો / Search product — Activa, 6301, plug, chain..." oninput="renderAdminProducts()">
+        <input class="search" id="rateSearch" placeholder="🔍 પ્રોડક્ટ શોધો / Search product — Activa, 6301, plug, chain..." oninput="renderAdminProducts();syncBackNav(false)">
         <div id="adminProducts"></div>
         <div class="ratesavebar">
         <button class="btn" id="rateSaveBtn" onclick="saveRateChanges()">💾 બદલાવ સેવ કરો (Save Changes)</button>
@@ -2054,6 +2061,98 @@ function initFirebase(){if(typeof firebase==="undefined"){markFbUnavailable();re
     else if(customer&&customer.mobile&&!adminOK)syncCustomer(customer);
   });
   if(customer&&customer.mobile)syncCustomer(customer)}
+
+
+/* ===== Global back arrow + phone back button (2026-12-27) =====
+   Upar-left arrow har view par: popup band, cart/orders se shop,
+   search clear, category se all categories, Admin section se peeche.
+   Home (all categories) par chhupa rehta hai.
+   History entries depth ke hisaab se bante hain, taaki phone ka
+   back button bhi wahi kare jo arrow karta hai. */
+var navDepth=0,navSig="",navReady=false,navSuppressPop=0;
+function navVisible(id){var el=document.getElementById(id);if(!el)return false;
+  return el.style.display==="flex"||el.style.display==="block"||el.classList.contains("open")}
+function navState(){var parts=[],depth=0;
+  if(adminIsOpen()){depth=1;parts.push("admin");
+    if(adminOK){parts.push(adminSection);
+      if(adminSection!=="orders")depth++;
+      if(adminSection==="customers"&&currentCustMobile){depth++;parts.push("custdetail")}
+      else if(adminSection==="customers"&&document.getElementById("custSearch").value.trim()){depth++;parts.push("custsearch")}
+      if(adminSection==="rates"&&document.getElementById("rateSearch").value.trim()){depth++;parts.push("ratesearch")}}
+    else parts.push("login")}
+  else if(document.getElementById("ordersView").style.display==="block"){depth=1;parts.push("orders")}
+  else{var q=document.getElementById("search").value.trim();
+    var filtered=(shopMode==="all"||inCat||curCat!=="All Products"||curVehicle!=="All");
+    if(filtered)depth=1;
+    parts.push("shop",shopMode,inCat?"cat:"+curCat:curCat,curVehicle);
+    if(q){depth++;parts.push("search")}}
+  if(!adminIsOpen()&&document.getElementById("cartPanel").classList.contains("open")){depth++;parts.push("cart")}
+  if(navVisible("custOverlay")){depth++;parts.push("details")}
+  if(navVisible("profileOverlay")){depth++;parts.push("profile");
+    if(profileEditing&&customer&&customer.mobile){depth++;parts.push("profileedit")}}
+  if(openProdId&&navVisible("prodOverlay")){depth++;parts.push("product")}
+  if(navVisible("printSheet")){depth++;parts.push("print")}
+  if(navVisible("pinOverlay")){depth++;parts.push("pin")}
+  return{depth:depth,sig:parts.join("|")}}
+function navScrollTo(id){var el=document.getElementById(id);
+  if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});
+  else window.scrollTo({top:0,behavior:"smooth"})}
+function goBackAction(){
+  if(navVisible("pinOverlay")){cancelAdminPin();return true}
+  if(navVisible("printSheet")){closePrintSheet();return true}
+  if(openProdId&&navVisible("prodOverlay")){closeProduct();return true}
+  if(navVisible("profileOverlay")){
+    if(profileEditing&&customer&&customer.mobile){profileEditing=false;profileLogoutArm=false;renderProfile()}
+    else closeProfile();
+    return true}
+  if(navVisible("custOverlay")){closeDetailsForm(true);return true}
+  if(!adminIsOpen()&&document.getElementById("cartPanel").classList.contains("open")){
+    document.getElementById("cartPanel").classList.remove("open");
+    showTab("shop");navScrollTo("mainTabs");return true}
+  if(adminIsOpen()){
+    if(adminOK&&adminSection==="customers"&&currentCustMobile){
+      currentCustMobile="";document.getElementById("custDetail").innerHTML="";
+      document.getElementById("custSearch").value="";renderCustomers();navScrollTo("sec-customers");return true}
+    if(adminOK&&adminSection==="customers"&&document.getElementById("custSearch").value.trim()){
+      document.getElementById("custSearch").value="";document.getElementById("custDetail").innerHTML="";
+      renderCustomers();return true}
+    if(adminOK&&adminSection==="rates"&&document.getElementById("rateSearch").value.trim()){
+      document.getElementById("rateSearch").value="";renderAdminProducts();return true}
+    if(adminOK&&adminSection!=="orders"){showAdminSection("orders");navScrollTo("adminPanel");return true}
+    backToShop();return true}
+  if(document.getElementById("ordersView").style.display==="block"){
+    showTab("shop");navScrollTo("mainTabs");return true}
+  var searchEl=document.getElementById("search");
+  if(searchEl.value.trim()){searchEl.value="";render();navScrollTo("viewTabs");return true}
+  if(inCat||shopMode==="all"||curCat!=="All Products"||curVehicle!=="All"){
+    goHome();window.scrollTo({top:0,behavior:"smooth"});return true}
+  return false}
+function syncBackNav(fromPop){var st=navState(),btn=document.getElementById("globalBackBtn");
+  if(btn)btn.style.display=st.depth>0?"flex":"none";
+  if(!navReady){navReady=true;navDepth=st.depth;navSig=st.sig;
+    try{history.replaceState({rkmBack:0},"",location.href);
+      for(var i=1;i<=st.depth;i++)history.pushState({rkmBack:i},"",location.href)}catch(e){}
+    return}
+  if(st.sig===navSig&&st.depth===navDepth)return;
+  var old=navDepth;navDepth=st.depth;navSig=st.sig;
+  try{
+    if(st.depth>old){for(var j=old+1;j<=st.depth;j++)history.pushState({rkmBack:j},"",location.href)}
+    else if(st.depth<old){if(!fromPop){navSuppressPop++;history.go(st.depth-old)}}
+    else history.replaceState({rkmBack:st.depth},"",location.href);
+  }catch(e){}}
+function backArrowTap(){if(goBackAction())syncBackNav(false)}
+window.addEventListener("popstate",function(e){
+  if(navSuppressPop>0){navSuppressPop--;return}
+  var target=(e.state&&typeof e.state.rkmBack==="number")?e.state.rkmBack:null;
+  if(target!==null&&target>=navDepth){navSuppressPop++;try{history.back()}catch(err){}return}
+  if(navDepth<=0)return;
+  if(target===null)target=navDepth-1;
+  var steps=navDepth-target,i;
+  for(i=0;i<steps;i++){if(!goBackAction())break}
+  syncBackNav(true);
+  if(navDepth>target){try{for(i=target+1;i<=navDepth;i++)history.pushState({rkmBack:i},"",location.href)}catch(err){}}});
+syncBackNav(false);
+setInterval(function(){syncBackNav(false)},250);
 
 if(adminViaLink)adminRevealed=true;
 updateAdminVisibility();updateLoginButton();
