@@ -425,7 +425,7 @@ body>*:not(#printArea){display:none!important}
         <input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
         <button class="btn" id="pinSetBtn" onclick="setAdminPin()">PIN સેટ કરો (Set PIN)</button>
         <button class="btn white" id="pinRemoveBtn" style="display:none" onclick="removeAdminPin()">PIN કાઢો (Remove PIN)</button>
-        <div class="hint">PIN ચાલુ હોય તો બદલાવ સેવ કરતી વખતે એક જ વાર PIN માંગશે — રેટ/સ્ટોકના બધા બદલાવ એકસાથે, નવું પ્રોડક્ટ, નોટિસ/બેનર અને ગ્રાહક કન્ફર્મ/બ્લોક/રિમૂવ. PIN ખોટો હોય તો કંઈ સેવ નહીં થાય, બધું પહેલા જેવું રહેશે. ઓર્ડર સ્ટેટસ પર PIN નથી.<br>(With PIN on, PIN is asked once when saving changes — all rate/stock edits together, add product, notice/banner and customer confirm/block/remove. Wrong PIN = nothing saved. Order status has no PIN.)</div>
+        <div class="hint">PIN ચાલુ હોય તો બદલાવ સેવ કરતી વખતે એક જ વાર PIN માંગશે — રેટ/સ્ટોકના બધા બદલાવ એકસાથે, નવું પ્રોડક્ટ, નોટિસ/બેનર અને ગ્રાહક બ્લોક/રિમૂવ. PIN ખોટો હોય તો કંઈ સેવ નહીં થાય, બધું પહેલા જેવું રહેશે. ઓર્ડર સ્ટેટસ પર PIN નથી.<br>(With PIN on, PIN is asked once when saving changes — all rate/stock edits together, add product, notice/banner and customer block/remove. Wrong PIN = nothing saved. Order status has no PIN.)</div>
         <button class="btn" id="signOutBtn" onclick="adminSignOut()">લોગઆઉટ (Sign Out)</button>
         <button class="btn white" id="clearBtn" onclick="clearTestData()">🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)</button>
         <button class="btn black" onclick="closeAdmin()">બંધ કરો (Close Admin)</button>
@@ -1403,7 +1403,7 @@ function openAdmin(){var el=document.getElementById("adminPanel");
   document.getElementById("adminBody").style.display=adminOK?"block":"none";
   if(adminOK){showAdminSection("orders");renderAdmin()}}
 /* Admin change-PIN: hash only in meta/settings (adminPinHash), never plain.
-   Protects rate/stock/add-product/notice/banner/customer confirm-block-remove
+   Protects rate/stock/add-product/notice/banner/customer block-remove (customer confirm has NO PIN since 2026-12-27)
    (and clear-test-data). Order status intentionally has NO PIN (daily work).
    PIN is asked on EVERY protected save — never remembered, no session
    unlock, not even for the very next save or after leaving/returning. */
@@ -1851,7 +1851,7 @@ function startAdminListeners(){if(!fbDb||!adminOK)return;
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
   },function(){})}
-function confirmCustomer(mobile){requireAdminPin("ગ્રાહક કન્ફર્મ (Confirm Customer)",function(){doConfirmCustomer(mobile)})}
+function confirmCustomer(mobile){doConfirmCustomer(mobile)} /* Owner 2026-12-27: no code/PIN on customer confirm; PIN stays for batch saves, block/remove etc. */
 function doConfirmCustomer(mobile){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
   if(!c)return;
