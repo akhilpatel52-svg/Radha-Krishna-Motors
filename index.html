@@ -145,7 +145,7 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .stbtn{background:#fff;color:#000;border:2px solid #57b368;border-radius:13px;padding:14px 6px;font-size:15px;font-weight:800;font-family:inherit}
 .stbtn.on{background:#8fd694;border-color:#57b368}
 .steps{font-size:12px;color:var(--grey);margin-top:6px;line-height:1.6}
-.adminitem{display:grid;grid-template-columns:1fr 90px 76px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.adminitem{display:grid;grid-template-columns:1fr 70px 70px 76px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .adminitem input{padding:8px}
 .adminitem.pending{background:#eef9ef;border-radius:10px;padding-left:6px;padding-right:6px}
 .ratesavebar{position:sticky;bottom:0;background:#fff;padding:10px 0 4px;border-top:2px solid var(--line);margin-top:12px;z-index:5}
@@ -720,7 +720,7 @@ function restoredCustomer(){var c=load("rkm_customer",null);
   return null}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
-var overrides=load("rkm_overrides",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
+var overrides=load("rkm_overrides",{}), minOverrides=load("rkm_mins",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     localOrders=load("rkm_orders",[]), orders=[], customer=restoredCustomer(), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
 var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, installBarPrevDisplay="";
@@ -772,7 +772,7 @@ function cardLines(p){
   return{bold:p.name,meta:meta}}
 function findP(id){var ps=products();for(var i=0;i<ps.length;i++)if(ps[i].id===id)return ps[i];return null}
 function vkey(id,label){return id+"|"+label}
-function rateOf(p,v){var o=overrides[vkey(p.id,v.label)];return o&&o.rate!=null?Number(o.rate):v.rate}
+function minOf(p){var m=Number(minOverrides[p.id]);return m>0?Math.round(m):p.min} function rateOf(p,v){var o=overrides[vkey(p.id,v.label)];return o&&o.rate!=null?Number(o.rate):v.rate}
 function isOOS(p,v){var o=overrides[vkey(p.id,v.label)];return !!(o&&o.oos)}
 function selVariant(p){var i=selVar[p.id]||0;return p.variants[Math.min(i,p.variants.length-1)]}
 function lineTotal(p,v,qty){return rateOf(p,v)*(qty/(p.pack||1))}
@@ -841,7 +841,7 @@ function render(){renderCats();renderCatGrid();
       :!hasRate(p,v)?'<a class="add" style="display:block;text-align:center;text-decoration:none" href="tel:+918128146802">📞 રેટ માટે કૉલ કરો (Call for Rate)</a>'
       :oos?'<div class="oos">સ્ટોક નથી (Out of Stock)</div><button class="add" disabled>Out of Stock</button>'
       :qty>0?'<div class="qtyrow"><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',-1)\">−</button><b>"+qty+' nos</b><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+</button></div>"
-      :'<button class="add" onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+ ઉમેરો (Add "+p.min+")</button>";
+      :'<button class="add" onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+ ઉમેરો (Add "+minOf(p)+")</button>";
     var img=p.img?'<img src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div style="height:150px;display:flex;align-items:center;justify-content:center;font-size:52px;background:#f4f4f4">📦</div>';
     var cl=cardLines(p);
     return '<div class="card" onclick="openProduct(\''+p.id+'\',event)">'+img+'<div class="in"><div class="pname">'+esc(cl.bold)+"</div>"+
@@ -849,7 +849,7 @@ function render(){renderCats();renderCatGrid();
       (gated?'<div class="price callrate">'+(customerBlocked?'⛔ એકાઉન્ટ બંધ છે (Account Blocked)':noCust?'👤 લોગિન કરો (Login for Rate)':'⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)')+'</div>'
         :!hasRate(p,v)?'<div class="price callrate">📞 રેટ માટે કૉલ કરો (Call for Rate)</div>'
         :'<div class="price">'+money(rateOf(p,v))+" <small>"+((p.pack||1)>1?"/ "+p.pack+" nos":"/ 1 nos")+"</small></div>")+
-      (gated?"":'<div class="minq">ઓછામાં ઓછા (Min): '+p.min+" nos</div>")+action+"</div></div>"}).join("");
+      (gated?"":'<div class="minq">ઓછામાં ઓછા (Min): '+minOf(p)+" nos</div>")+action+"</div></div>"}).join("");
   if(openProdId)renderProductPopup();renderCartBar()}
 function pickVar(id,i){selVar[id]=i;render()}
 /* Product detail popup (2026-12-27): card/photo tap -> big full photo
@@ -883,7 +883,7 @@ function renderProductPopup(){var body=document.getElementById("prodBody");if(!b
     :!hasRate(p,v)?'<a class="add" style="display:block;text-align:center;text-decoration:none" href="tel:+918128146802">📞 રેટ માટે કૉલ કરો (Call for Rate)</a>'
     :oos?'<div class="oos">સ્ટોક નથી (Out of Stock)</div><button class="add" disabled>Out of Stock</button>'
     :qty>0?'<div class="qtyrow"><button onclick="changeQtyPopup(-1)">−</button><b>'+qty+' nos</b><button onclick="changeQtyPopup(1)">+</button></div>'
-    :'<button class="add" onclick="changeQtyPopup(1)">+ કાર્ટમાં ઉમેરો (Add to Cart '+p.min+')</button>';
+    :'<button class="add" onclick="changeQtyPopup(1)">+ કાર્ટમાં ઉમેરો (Add to Cart '+minOf(p)+')</button>';
   var img=p.img?'<img class="bigimg" src="'+esc(p.img)+'" alt="'+esc(p.name)+'">'
     :'<div class="bigimg" style="height:220px;display:flex;align-items:center;justify-content:center;font-size:72px;background:#f4f4f4">📦</div>';
   var rows="";
@@ -892,7 +892,7 @@ function renderProductPopup(){var body=document.getElementById("prodBody");if(!b
   rows+='<div class="line"><span>કેટેગરી (Category)</span><b>'+esc(catLabel(p.cat))+"</b></div>";
   if(p.brand&&p.brand!=="General")rows+='<div class="line"><span>બ્રાન્ડ (Brand)</span><b>'+esc(p.brand)+"</b></div>";
   if(v.label)rows+='<div class="line"><span>પસંદગી (Option)</span><b>'+esc(v.label)+"</b></div>";
-  if(!gated)rows+='<div class="line"><span>ઓછામાં ઓછા (Min Qty)</span><b>'+p.min+" nos</b></div>";
+  if(!gated)rows+='<div class="line"><span>ઓછામાં ઓછા (Min Qty)</span><b>'+minOf(p)+" nos</b></div>";
   body.innerHTML=img+"<h2>"+esc(cl.bold)+"</h2>"
     +(cl.meta?'<div class="meta">'+esc(cl.meta)+"</div>":"")
     +(p.note?'<div class="prodnote">✅ '+esc(p.note)+"</div>":"")
@@ -902,8 +902,8 @@ function renderProductPopup(){var body=document.getElementById("prodBody");if(!b
       :'<div class="price">'+money(rateOf(p,v))+" <small>"+((p.pack||1)>1?"/ "+p.pack+" nos":"/ 1 nos")+"</small></div>")
     +'<div class="proddetail">'+rows+"</div>"+action}
 function hasRate(p,v){if(!p.norate)return true;var o=overrides[vkey(p.id,v.label)];return !!(o&&Number(o.rate)>0)}
-function changeQty(id,label,dir){if(isApprovalGated()){if(!customer||!customer.mobile)openDetailsForm();else updateApprovalUI();return}var p=findP(id);if(!p)return;var vv=null;p.variants.forEach(function(x){if(x.label===label)vv=x});if(vv&&!hasRate(p,vv))return;emptyCartArm=false;var k=vkey(id,label),q=cart[k]||0,st=p.step||p.min;
-  q=dir>0?(q===0?p.min:q+st):q-st;if(q<p.min)delete cart[k];else cart[k]=q;save("rkm_cart",cart);render();renderCart()}
+function changeQty(id,label,dir){if(isApprovalGated()){if(!customer||!customer.mobile)openDetailsForm();else updateApprovalUI();return}var p=findP(id);if(!p)return;var vv=null;p.variants.forEach(function(x){if(x.label===label)vv=x});if(vv&&!hasRate(p,vv))return;emptyCartArm=false;var k=vkey(id,label),q=cart[k]||0,mn=minOf(p),st=p.step||mn;
+  q=dir>0?(q===0?mn:q+st):q-st;if(q<mn)delete cart[k];else cart[k]=q;save("rkm_cart",cart);render();renderCart()}
 function renderCartBar(){var n=cartEntries().reduce(function(s,e){return s+e.qty},0);
   document.getElementById("cartBar").textContent="🛒 કાર્ટ જુઓ (View Cart) — "+n+" nos"+(isApprovalGated()?"":" • "+money(cartSubtotal()))}
 function toggleCart(){var el=document.getElementById("cartPanel");el.classList.toggle("open");
@@ -1735,9 +1735,9 @@ function renderAdminProducts(){var el=document.getElementById("adminProducts");i
       var hay=(p.name+" "+(p.vehicle||"")+" "+(p.brand||"")+" "+(p.cat||"")+" "+(CAT_GU[p.cat]||"")+" "+v.label).toLowerCase();
       if(q&&hay.indexOf(q)<0)return;
       var pend=(typeof pendingRateEdits!=="undefined"&&pendingRateEdits[k])?pendingRateEdits[k]:null;
-      rows.push('<div class="adminitem'+(pend?" pending":"")+'"><span>'+esc(itemName(p,v))+"<br><small>Min "+p.min+
+      rows.push('<div class="adminitem'+(pend?" pending":"")+'"><span>'+esc(itemName(p,v))+"<br><small>Min "+minOf(p)+
         (pend?" &nbsp;✏️ <b>સેવ બાકી (unsaved)</b>":"")+"</small></span>"+
-      '<input type="number" value="'+((pend&&pend.rate!=null)?pend.rate:rateOf(p,v))+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
+      '<label style="margin:0;font-size:11px">Min Qty<input type="number" min="1" step="1" value="'+((pend&&pend.min!=null)?pend.min:minOf(p))+'" onchange="setMinQty(\''+p.id+"','"+esc(v.label)+"',this.value)\"></label>"+'<input type="number" value="'+((pend&&pend.rate!=null)?pend.rate:rateOf(p,v))+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
       '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(((pend&&pend.oos!=null)?pend.oos:isOOS(p,v))?"checked":"")+
       ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label></div>")})});
   el.innerHTML=rows.length?rows.join("")
@@ -1756,7 +1756,7 @@ function markRateEdit(id,label,field,val){var k=vkey(id,label);
   pendingRateEdits[k]=pendingRateEdits[k]||{};pendingRateEdits[k][field]=val;
   updateRateSaveBtn()}
 function setRate(id,label,val){markRateEdit(id,label,"rate",Number(val))}
-function setOOS(id,label,val){markRateEdit(id,label,"oos",!!val)}
+function setOOS(id,label,val){markRateEdit(id,label,"oos",!!val)} function setMinQty(id,label,val){var m=Math.round(Number(val));if(!(m>=1))m=1;markRateEdit(id,label,"min",m)}
 function discardRateChanges(){pendingRateEdits={};renderAdmin();updateRateSaveBtn()}
 function saveRateChanges(){
   if(!Object.keys(pendingRateEdits).length){
@@ -1766,7 +1766,7 @@ function saveRateChanges(){
     Object.keys(batch).forEach(function(k){
       overrides[k]=overrides[k]||{};
       if(batch[k].rate!=null)overrides[k].rate=batch[k].rate;
-      if(batch[k].oos!=null)overrides[k].oos=batch[k].oos});
+      if(batch[k].oos!=null)overrides[k].oos=batch[k].oos;if(batch[k].min!=null)minOverrides[k.split("|")[0]]=batch[k].min});save("rkm_mins",minOverrides);
     if(pendingRateEdits===batch)pendingRateEdits={};
     save("rkm_overrides",overrides);render();renderCart();renderAdmin();saveMeta();
     updateRateSaveBtn();
@@ -1898,6 +1898,7 @@ function setBlockedUI(b){customerBlocked=!!b;
 function applyMeta(d){if(!d)return;metaExists=true;
   if(d.rates)Object.keys(d.rates).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].rate=Number(d.rates[k])});
   if(d.stock)Object.keys(d.stock).forEach(function(k){overrides[k]=overrides[k]||{};overrides[k].oos=!!d.stock[k]});
+  if(d.mins)Object.keys(d.mins).forEach(function(k){if(Number(d.mins[k])>0)minOverrides[k]=Math.round(Number(d.mins[k]))});save("rkm_mins",minOverrides);
   save("rkm_overrides",overrides);
   /* Never let a stale meta snapshot (written before the PIN was set)
      wipe an existing PIN hash — that made PIN stop being asked.
@@ -1917,7 +1918,7 @@ function saveMeta(){if(!fbDb||!adminOK)return;
   var rates={},stock={};
   Object.keys(overrides).forEach(function(k){var o=overrides[k]||{};
     if(o.rate!=null)rates[k]=Number(o.rate);stock[k]=!!o.oos});
-  fbDb.collection("meta").doc("settings").set({rates:rates,stock:stock,
+  fbDb.collection("meta").doc("settings").set({rates:rates,stock:stock,mins:minOverrides,
     notice:load("rkm_notice",""),banners:load("rkm_banners",DEFAULT_BANNERS),
     adminPinHash:adminPinHash||null,
     products:added}).then(function(){metaExists=true}).catch(function(){})}
