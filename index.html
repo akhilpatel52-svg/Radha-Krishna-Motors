@@ -148,6 +148,7 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .adminitem{display:grid;grid-template-columns:1fr 70px 70px 76px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .adminitem input{padding:8px}
 .adminitem.pending{background:#eef9ef;border-radius:10px;padding-left:6px;padding-right:6px}
+.iconbtn{width:34px;height:34px;flex:0 0 34px;padding:0;margin:0;border-radius:9px;font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .ratesavebar{position:sticky;bottom:0;background:#fff;padding:10px 0 4px;border-top:2px solid var(--line);margin-top:12px;z-index:5}
 .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
 .stat{background:var(--soft);border-radius:12px;padding:10px;text-align:center}
@@ -1762,7 +1763,7 @@ function renderAdminProducts(){var el=document.getElementById("adminProducts");i
       '<label style="margin:0;font-size:11px">Min Qty<input type="number" min="1" step="1" value="'+((pend&&pend.min!=null)?pend.min:minOf(p))+'" onchange="setMinQty(\''+p.id+"','"+esc(v.label)+"',this.value)\"></label>"+'<input type="number" value="'+((pend&&pend.rate!=null)?pend.rate:rateOf(p,v))+'" onchange="setRate(\''+p.id+"','"+esc(v.label)+"',this.value)\">"+
       '<label style="margin:0;font-size:12px"><input type="checkbox" style="width:auto" '+(((pend&&pend.oos!=null)?pend.oos:isOOS(p,v))?"checked":"")+
       ' onchange="setOOS(\''+p.id+"','"+esc(v.label)+"',this.checked)\"> Out of Stock</label>"+
-      (vi===0?'<span style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap">'+(p.removed?'<b style="color:#c62828">🗑️ Removed (website par nahi dikhta)</b><button class="btn white" style="flex:1" onclick="restoreProduct(\''+p.id+'\')">↩️ Restore</button>':'<button class="btn white" style="flex:1" onclick="openEditProduct(\''+p.id+'\')">✏️ Edit Detail</button><button class="btn white" style="flex:1;color:#c62828" id="rm-'+p.id+'" onclick="removeProductTap(\''+p.id+'\')">🗑️ Remove Product</button>')+'</span>':"")+"</div>")})});
+      (vi===0?'<span style="grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+(p.removed?'<b style="color:#c62828">🗑️ Removed (website par nahi dikhta)</b><button class="btn white" style="flex:1" onclick="restoreProduct(\''+p.id+'\')">↩️ Restore</button>':'<button class="btn white iconbtn" title="Edit Detail" aria-label="Edit Detail" onclick="openEditProduct(\''+p.id+'\')">✏️</button><button class="btn white iconbtn" style="color:#c62828" title="Remove Product" aria-label="Remove Product" id="rm-'+p.id+'" onclick="removeProductTap(\''+p.id+'\')">🗑️</button>')+'</span>':"")+"</div>")})});
   el.innerHTML=rows.length?rows.join("")
     :'<div class="empty">કંઈ મળ્યું નથી (No product found) — બીજું નામ લખો (try another name)</div>';
   updateRateSaveBtn()}
@@ -1821,8 +1822,8 @@ function applyEditProduct(){var p=findPAll(editProdId);if(!p)return;
     im.onerror=done;im.src=reader.result};
   reader.onerror=done;reader.readAsDataURL(file)}
 function removeProductTap(id){var b=document.getElementById("rm-"+id);
-  if(!removeArmProd[id]){removeArmProd[id]=true;if(b)b.textContent="⚠️ Pakku Remove? Fari dabavo (Tap again to remove)";
-    setTimeout(function(){removeArmProd[id]=false;var b2=document.getElementById("rm-"+id);if(b2)b2.textContent="🗑️ Remove Product"},4000);return}
+  if(!removeArmProd[id]){removeArmProd[id]=true;if(b){b.textContent="⚠️";b.title="Pakku Remove? Fari dabavo (Tap again to remove)";b.setAttribute("aria-label","Pakku Remove? Fari dabavo (Tap again to remove)")} ;
+    setTimeout(function(){removeArmProd[id]=false;var b2=document.getElementById("rm-"+id);if(b2){b2.textContent="🗑️";b2.title="Remove Product";b2.setAttribute("aria-label","Remove Product")}},4000);return}
   removeArmProd[id]=false;
   var rp=findPAll(id);
   requireAdminPin("પ્રોડક્ટ Remove — "+(rp?rp.name:id),function(){
