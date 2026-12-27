@@ -1359,15 +1359,28 @@ function removeOrder(id,btn){
   if(fbDb)fbDb.collection("orders").doc(id).delete().catch(function(){});
   save("rkm_orders",localOrders);refreshOrders();renderAdmin();renderMyOrders();renderCart();
   if(currentCustMobile)showCustomer(currentCustMobile)}
+/* Customer approval-request time: createdAt saved when the customer doc is
+   first created (new login or auto-repair). Older customers have none and
+   show no line - never backfill a wrong time. Always shown in IST. */
+function custCreatedDate(c){if(!c||c.createdAt==null)return null;var v=c.createdAt,d=null;
+  try{if(v&&typeof v.toDate==="function")d=v.toDate();
+    else if(v&&typeof v==="object"&&v.seconds!=null)d=new Date(v.seconds*1000);
+    else d=new Date(v)}catch(e){return null}
+  return d&&!isNaN(d.getTime())?d:null}
+function custRequestLabel(c){var d=custCreatedDate(c);if(!d)return "";
+  try{return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"})+
+    ", "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).replace(/\b(am|pm)\b/i,function(m){return m.toUpperCase()})
+  }catch(e){return d.toLocaleDateString("en-IN")+", "+
+    d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true}).replace(/\b(am|pm)\b/i,function(m){return m.toUpperCase()})}}
 function knownCustomers(){var map={};
   Object.keys(codes).forEach(function(m){map[m]={mobile:m,code:codes[m],name:"",garage:"",address:"",blocked:false,approved:false,removed:false}});
   orders.forEach(function(o){if(o.customer&&o.customer.mobile){var m=String(o.customer.mobile);
     var prev=map[m]||{};
     map[m]={mobile:m,code:o.customer.code||codes[m]||prev.code||"",name:o.customer.name||prev.name||"",
-      garage:o.customer.garage||prev.garage||"",address:o.customer.address||prev.address||"",blocked:!!prev.blocked,approved:prev.approved===true,removed:!!prev.removed}}});
+      garage:o.customer.garage||prev.garage||"",address:o.customer.address||prev.address||"",blocked:!!prev.blocked,approved:prev.approved===true,removed:!!prev.removed,createdAt:prev.createdAt||null}}});
   remoteCustomers.forEach(function(c){if(!c||!c.mobile)return;var m=String(c.mobile),prev=map[m]||{};
     map[m]={mobile:m,code:c.code||prev.code||"",name:c.name||prev.name||"",
-      garage:c.garage||prev.garage||"",address:c.address||prev.address||"",blocked:!!c.blocked,approved:c.approved===true&&!c.removed,removed:!!c.removed}});
+      garage:c.garage||prev.garage||"",address:c.address||prev.address||"",blocked:!!c.blocked,approved:c.approved===true&&!c.removed,removed:!!c.removed,createdAt:c.createdAt||prev.createdAt||null}});
   return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){
     var pa=a.removed?2:(a.approved===true?1:0),pb=b.removed?2:(b.approved===true?1:0);
     if(pa!==pb)return pa-pb;
@@ -1400,6 +1413,7 @@ function showCustomer(mobile){var list=knownCustomers(),c=null,i;
     '<div class="line"><span>Name:</span><b>'+esc(c.name||"—")+"</b></div>"+
     '<div class="line"><span>Garage Name:</span><b>'+esc(c.garage||"—")+"</b></div>"+
     '<div class="line"><span>Number:</span><b>'+esc(c.mobile)+"</b></div>"+
+    (custRequestLabel(c)?'<div class="line"><span>🕐 વિનંતી (Request)</span><b>'+esc(custRequestLabel(c))+"</b></div>":"")+
     '<div class="line"><span>સરનામું (Address)</span><b>'+esc(c.address||"—")+"</b></div>"+
     '<div class="line"><span>સ્થિતિ (Status)</span><b>'+(c.removed?"🗑 રિમૂવ (Removed)":c.blocked?"⛔ બ્લોક (Blocked)":"✅ ચાલુ (Active)")+"</b></div>"+
     '<div class="line"><span>કન્ફર્મ (Confirmation)</span><b>'+(c.removed?"🗑 Removed — કોડ સાચવેલો છે (Code Reserved)":c.approved===true?"✅ Confirmed":"⏳ કન્ફર્મ બાકી (Pending)")+"</b></div>"+
@@ -1421,6 +1435,7 @@ function custRowHtml(c){
     "Name: "+esc(c.name||"—")+"<br>"+
     "Garage Name: "+esc(c.garage||"—")+"<br>"+
     "Number: "+esc(c.mobile)+"<br>"+
+    (custRequestLabel(c)?"🕐 વિનંતી (Request): "+esc(custRequestLabel(c))+"<br>":"")+
     (c.removed?'<span class="removedbadge">🗑 Removed</span>':
       c.approved===true?'<span class="confirmedbadge">✅ Confirmed</span>':
       '<span class="pendingbadge">⏳ કન્ફર્મ બાકી (Pending)</span>')+
@@ -1673,7 +1688,7 @@ function doConfirmCustomer(mobile){var list=knownCustomers(),c=null,i;
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
   remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:!!c.blocked,approved:true,removed:false});
+    address:c.address||"",blocked:!!c.blocked,approved:true,removed:false,createdAt:c.createdAt||null});
   if(fbDb)fbDb.collection("customers").doc(String(mobile)).set({mobile:String(mobile),
     code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",approved:true,removed:false,
     updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
@@ -1684,7 +1699,7 @@ function doToggleBlock(mobile){var list=knownCustomers(),c=null,i;
   if(!c)return;var nb=!c.blocked;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
   remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:nb,approved:c.approved===true,removed:!!c.removed});
+    address:c.address||"",blocked:nb,approved:c.approved===true,removed:!!c.removed,createdAt:c.createdAt||null});
   if(fbDb)fbDb.collection("customers").doc(String(mobile)).set({mobile:String(mobile),
     code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",blocked:nb},
     {merge:true}).catch(function(){});
@@ -1706,7 +1721,7 @@ function doRemoveCustomer(mobile){
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==mobile});
   remoteCustomers.push({mobile:mobile,code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:!!c.blocked,approved:false,removed:true});
+    address:c.address||"",blocked:!!c.blocked,approved:false,removed:true,createdAt:c.createdAt||null});
   if(fbDb)fbDb.collection("customers").doc(mobile).set({mobile:mobile,
     code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",
     removed:true,approved:false,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
@@ -1734,8 +1749,11 @@ function ensureCustomerDoc(c){if(!fbDb||!c||!c.mobile)return;
       var n=((snap.exists&&snap.data().value)||0)+1;
       var code=("000"+n).slice(-4);if(n>9999)code=String(n);
       tx.set(counterRef,{value:n},{merge:true});
+      var createdAtVal;try{createdAtVal=firebase.firestore.FieldValue.serverTimestamp()}
+      catch(e){createdAtVal=new Date().toISOString()}
       tx.set(ref,{mobile:mobile,code:code,name:c.name,garage:c.garage,address:c.address,
-        blocked:false,approved:false,removed:false,updatedAt:new Date().toISOString()});
+        blocked:false,approved:false,removed:false,createdAt:createdAtVal,
+        updatedAt:new Date().toISOString()});
       return{created:true,code:code}})})})
   .then(function(res){delete customerRepairing[mobile];
     if(res&&res.exists){var d=res.data||{};
