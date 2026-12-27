@@ -250,12 +250,12 @@ body>*:not(#printArea){display:none!important}
 .prodbox .variants{margin:8px 0}
 /* Global back arrow (2026-12-27): upar left, har view par.
    Home par chhupa; category/search/cart/orders/popup/Admin me dikhta hai. */
-#globalBackBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));z-index:10050;width:48px;height:48px;border-radius:50%;border:2px solid #57b368;background:#fff;color:#111;font-size:30px;font-weight:800;line-height:1;display:none;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,.28);font-family:inherit;padding:0 0 3px}
+#globalBackBtn{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));z-index:10050;width:40px;height:40px;border-radius:50%;border:2px solid #57b368;background:#fff;color:#111;font-size:24px;font-weight:800;line-height:1;display:none;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,.28);font-family:inherit;padding:0 0 3px}
 header{padding-left:72px}
 #printSheet .ps-bar{padding-left:58px}
 @media print{#globalBackBtn{display:none!important}}
 /* Admin full-screen panel (2026-12-27): poora panel khulta hai, drawer nahi */
-#adminPanel.open{position:fixed;inset:0;z-index:9000;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;border:0;border-radius:0;margin:0;padding:calc(14px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom)) 72px}
+#adminPanel.open{position:fixed;inset:0;z-index:9000;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;border:0;border-radius:0;margin:0;padding:calc(14px + env(safe-area-inset-top)) 12px calc(30px + env(safe-area-inset-bottom)) 12px}
 .qtyrow2{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;margin:8px 0;background:#fff}
 .qtyrow2 b{font-size:16px}.qtyrow2 .q{font-size:18px;font-weight:800;white-space:nowrap}
 .qtyprod{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
@@ -263,7 +263,7 @@ header{padding-left:72px}
 
 /* Admin compact (2026-12-27): sirf Admin panel chhota-chhota, customer same */
 #adminPanel{font-size:13px}
-#adminPanel h2{font-size:16px;margin-bottom:6px}
+#adminPanel h2{font-size:16px;margin-bottom:6px;padding-left:50px;min-height:40px;display:flex;align-items:center}
 #adminPanel h3{font-size:14px;margin:10px 0 4px}
 #adminPanel .adminmenu{gap:6px;margin:6px 0}
 #adminPanel .adminmenu button{padding:8px 6px;font-size:12.5px;border-radius:10px}
