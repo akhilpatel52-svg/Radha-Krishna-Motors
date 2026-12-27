@@ -160,6 +160,16 @@ input,select,textarea{width:100%;padding:11px;border:1.5px solid #ccc;border-rad
 .adminmenu button{padding:14px 8px;border-radius:13px;border:2px solid var(--darkred);background:#fff;color:#111;font-weight:800;font-family:inherit;font-size:15px;line-height:1.35}
 .adminmenu button.on{background:var(--red);color:#111}
 .adminsec{display:none}.adminsec.on{display:block}
+.ordsum{display:block;width:100%;text-align:left;background:#fff;color:#000;border:2px solid #57b368;border-radius:14px;padding:12px 14px;margin:10px 0 0;font-family:inherit;cursor:pointer}
+.ordsum.open{border-bottom:0;border-radius:14px 14px 0 0;background:#eef9ef}
+.ordsum-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ordsum-no{font-size:17px;font-weight:800}
+.ordsum-total{font-size:19px;font-weight:800;white-space:nowrap}
+.ordsum-who{font-size:15px;font-weight:800;margin-top:5px;line-height:1.45}
+.ordsum-meta{font-size:13px;font-weight:700;color:#333;margin-top:3px;line-height:1.5}
+.ordsum-status{display:inline-block;background:#8fd694;border:1.5px solid #57b368;border-radius:999px;padding:4px 11px;font-size:13.5px;font-weight:800;margin-top:7px}
+.ordsum-arrow{float:right;font-size:16px;font-weight:800;color:#1b5e20;margin-top:7px}
+.orddetail .bill{margin-top:0;border-top:0;border-radius:0 0 16px 16px}
 .custrow{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
 footer{text-align:center;color:var(--grey);font-size:13px;padding:22px 12px;line-height:1.7}
 
@@ -244,6 +254,12 @@ body>*:not(#printArea){display:none!important}
 header{padding-left:72px}
 #printSheet .ps-bar{padding-left:58px}
 @media print{#globalBackBtn{display:none!important}}
+/* Admin full-screen panel (2026-12-27): poora panel khulta hai, drawer nahi */
+#adminPanel.open{position:fixed;inset:0;z-index:9000;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;border:0;border-radius:0;margin:0;padding:calc(14px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom)) 72px}
+.qtyrow2{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;margin:8px 0;background:#fff}
+.qtyrow2 b{font-size:16px}.qtyrow2 .q{font-size:18px;font-weight:800;white-space:nowrap}
+.qtyprod{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
+.qtyprod.on{background:#eef9ef;border-color:#57b368}
 </style>
 </head>
 <body>
@@ -372,6 +388,7 @@ header{padding-left:72px}
         <button id="admBtn-add" onclick="showAdminSection('add')">➕ પ્રોડક્ટ ઉમેરો<br>(Add Product)</button>
         <button id="admBtn-notice" onclick="showAdminSection('notice')">📢 નોટિસ અને બેનર<br>(Notice &amp; Banner)</button>
         <button id="admBtn-settings" onclick="showAdminSection('settings')">⚙️ સેટિંગ<br>(Settings)</button>
+        <button id="admBtn-qty" onclick="showAdminSection('qty')">📊 દિવસ પ્રમાણે જથ્થો<br>(Day-by-Day Qty)</button>
       </div>
 
       <div class="adminsec on" id="sec-orders">
@@ -444,6 +461,14 @@ header{padding-left:72px}
         <h2 style="margin-top:20px">બેનર લખાણ (Banner Text — એક લાઈન = એક બેનર)</h2>
         <textarea id="bannerText" rows="5"></textarea>
         <button class="btn" id="bannerBtn" onclick="saveBanners()">બેનર સેવ કરો (Save Banners)</button>
+      </div>
+
+      <div class="adminsec" id="sec-qty">
+        <h2>📊 દિવસ પ્રમાણે ઓર્ડર જથ્થો (Day-by-Day Order Qty)</h2>
+        <div class="hint">પ્રોડક્ટ શોધો અને પસંદ કરો — દરરોજ કેટલી qty ઓર્ડર થઈ એની યાદી અને કુલ દેખાશે.<br>(Search and pick a product — see how much qty was ordered each day, with total.)</div>
+        <input class="search" id="qtySearch" placeholder="🔍 પ્રોડક્ટ શોધો / Search product — Activa, plug, chain..." oninput="renderQtyReport()">
+        <div id="qtyProdList"></div>
+        <div id="qtyReport"></div>
       </div>
 
       <div class="adminsec" id="sec-settings">
@@ -733,7 +758,7 @@ function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), minOverrides=load("rkm_mins",{}), prodEdits=load("rkm_prod_edits",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     localOrders=load("rkm_orders",[]), orders=[], customer=restoredCustomer(), codes=load("rkm_codes",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
-var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, orderStatusTab="All", installBarPrevDisplay="";
+var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, orderStatusTab="All", installBarPrevDisplay="", openOrderId="";
 var adminRevealed=false, titleTaps=0, titleTapTimer=null;
 /* Separate owner Admin link: ?admin=1 or #admin reveals Admin and opens it.
    Normal customer link keeps Admin hidden; 5-tap entry stays as backup. */
@@ -1382,6 +1407,25 @@ function saveShopNote(id){var el=document.getElementById("note-"+id);
     for(var j=0;j<orders.length;j++)if(orders[j].id===id)writeOrderRemote(orders[j])})}
   renderAdmin();renderMyOrders();renderCart();
   if(currentCustMobile)showCustomer(currentCustMobile)}
+function toggleOrderDetail(id){openOrderId=(openOrderId===id?"":id);renderAdmin();
+  if(currentCustMobile)showCustomer(currentCustMobile);
+  if(openOrderId){var el=document.getElementById("ordsum-"+id);
+    if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"})}}
+function adminOrderHtml(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf(o);
+  var open=openOrderId===o.id;
+  var icon={"Order Mila":"📦","Received":"📦","Confirm":"✅","Packed":"📦","Out for delivery":"🚚","Delivered":"🎉"}[o.status]||"📦";
+  var who=[c.garage,c.name].filter(Boolean).join(" • ")||"—";
+  var itemCount=(o.items||[]).length;
+  var sum='<button type="button" id="ordsum-'+esc(o.id)+'" class="ordsum'+(open?" open":"")+'" onclick="toggleOrderDetail(\''+o.id+'\')" aria-expanded="'+(open?"true":"false")+'">'+
+    '<span class="ordsum-top"><span class="ordsum-no">'+(no?billNoLabel(no):"Order "+esc(o.id))+'</span>'+
+    '<span class="ordsum-total">'+money(o.total)+'</span></span>'+
+    '<span class="ordsum-who" style="display:block">'+esc(who)+(c.code?" (Code "+esc(c.code)+")":"")+'</span>'+
+    '<span class="ordsum-meta" style="display:block">'+d.toLocaleDateString("en-IN")+" • "+
+      d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+" • "+itemCount+" item"+(itemCount===1?"":"s")+
+      (o.payment?" • "+esc(o.payment):"")+'</span>'+
+    '<span class="ordsum-status">'+icon+" "+esc(STATUS_GU[o.status]||o.status)+'</span>'+
+    '<span class="ordsum-arrow">'+(open?"▲ બંધ કરો (Close)":"▼ વિગત જુઓ (View Detail)")+'</span></button>';
+  return sum+(open?'<div class="orddetail">'+orderHtml(o,true)+"</div>":"")}
 function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
   var hideAmounts=!admin&&isApprovalGated(),no=todayNoOf(o);
   var subtotal=o.subtotal!=null?Number(o.subtotal):Math.max((Number(o.total)||0)-(Number(o.delivery)||0),0);
@@ -1491,12 +1535,12 @@ function showTab(t){document.getElementById("shopView").style.display=t==="shop"
   if(t==="orders")renderMyOrders()}
 function adminIsOpen(){var el=document.getElementById("adminPanel");return !!(el&&el.classList.contains("open"))}
 function openAdmin(){var el=document.getElementById("adminPanel");
-  if(el.classList.contains("open")){el.scrollIntoView({behavior:"smooth"});return}
+  if(el.classList.contains("open")){el.scrollTop=0;return}
   adminReturnTab=document.getElementById("ordersView").style.display==="block"?"orders":"shop";
   installBarPrevDisplay=document.getElementById("installBar").style.display;
   ["installBar","deliveryLine","blockedBox","approvalBox","banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
     document.getElementById(id).style.display="none"});
-  el.classList.add("open");el.scrollIntoView({behavior:"smooth"});
+  el.classList.add("open");el.scrollTop=0;if(document.body)document.body.style.overflow="hidden";
   document.getElementById("adminEmail").value=savedAdminEmail();
   document.getElementById("adminLogin").style.display=adminOK?"none":"block";
   document.getElementById("adminBody").style.display=adminOK?"block":"none";
@@ -1573,6 +1617,7 @@ render();renderCart();renderMyOrders();renderAdmin();updateLoginButton();refresh
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
 btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open");
+  if(document.body)document.body.style.overflow="";
   ["banners","mainTabs","cartPanel","cartBar","pageFooter","deliveryLine"].forEach(function(id){
     document.getElementById(id).style.display=""});
   document.getElementById("installBar").style.display=installBarPrevDisplay;
@@ -1609,11 +1654,12 @@ function adminSignOut(){adminOK=false;pinPending=null;pinPendingCancel=null;remo
 function btnFeedback(id,msg,orig){var b=document.getElementById(id);if(!b)return;
   b.textContent=msg;setTimeout(function(){b.textContent=orig},3000)}
 function showAdminSection(name){adminSection=name;
-  ["orders","customers","rates","add","notice","settings"].forEach(function(s){
+  ["orders","customers","rates","add","notice","settings","qty"].forEach(function(s){
     document.getElementById("sec-"+s).className="adminsec"+(s===name?" on":"");
     document.getElementById("admBtn-"+s).className=s===name?"on":""});
   if(adminOK)renderAdmin();
-  if(name==="customers")renderCustomers()}
+  if(name==="customers")renderCustomers();
+  if(name==="qty")renderQtyReport()}
 function removeOrder(id,btn){
   if(!removeArm[id]){removeArm[id]=true;
     if(btn){btn.textContent="પાક્કું? ફરી દબાવો (Pakku? Tap again to remove)";
@@ -1692,7 +1738,7 @@ function showCustomer(mobile){var list=knownCustomers(),c=null,i;
       (c.blocked?"✅ બ્લોક ખોલો (Unblock Customer)":"⛔ ગ્રાહક બ્લોક કરો (Block Customer)")+"</button>"+
     '<button class="btn white" onclick="removeCustomer(\''+esc(c.mobile)+'\',this)">🗑 ગ્રાહક રિમૂવ કરો (Remove Customer)</button>')+"</div>"+
     '<h3 style="margin:14px 0 4px">📦 અગાઉના ઓર્ડર (Previous Orders): '+mine.length+"</h3>"+
-    (mine.length?mine.map(function(o){return orderHtml(o,true)}).join("")
+    (mine.length?mine.map(function(o){return adminOrderHtml(o)}).join("")
       :'<div class="empty">આ ગ્રાહકનો કોઈ ઓર્ડર નથી (No orders from this customer)</div>')}
 function updatePendingBadge(){var n=knownCustomers().filter(function(c){return c.approved!==true&&!c.removed}).length;
   var b=document.getElementById("pendingBadge");
@@ -1741,12 +1787,40 @@ function renderAdmin(){if(!adminOK)return;
     if(b)b.className="rangebtn"+(d===days?" on":"")});
   var ri=document.getElementById("rangeInfo");
   if(ri)ri.innerHTML="👀 "+(days===1?"આજના ઓર્ડર દેખાય છે (Showing Today's orders)":days===7?"છેલ્લા 7 દિવસના ઓર્ડર દેખાય છે (Showing last 7 days)":days===10?"છેલ્લા 10 દિવસના ઓર્ડર દેખાય છે (Showing last 10 days)":"બધા ઓર્ડર દેખાય છે (Showing all orders)")+": <b>"+list.length+"</b>";
-  document.getElementById("adminOrders").innerHTML=list.length?list.map(function(o){return orderHtml(o,true)}).join("")
+  document.getElementById("adminOrders").innerHTML=list.length?list.map(function(o){return adminOrderHtml(o)}).join("")
     :'<div class="empty">આ સ્ટેટસમાં કોઈ ઓર્ડર નથી (No orders in this status)</div>';
   document.getElementById("noticeText").value=load("rkm_notice","");
   document.getElementById("bannerText").value=load("rkm_banners",DEFAULT_BANNERS).join("\n");
   document.getElementById("npCatList").innerHTML=allCategories().slice(1).map(function(c){return "<option value=\""+esc(c)+"\"></option>"}).join("");
-  renderAdminProducts();renderCustomers()}
+  renderAdminProducts();renderCustomers();if(adminSection==="qty")renderQtyReport()}
+/* Day-by-day qty per product (2026-12-27) */
+var qtySelKey="";
+function qtyKeyOf(i){return (i.id||"")+"|"+(i.label||"")}
+function qtyNameOf(i){return i.name||((i.product||"")+(i.vehicle?" — "+i.vehicle:"")+(i.brand&&i.brand!=="General"?" ("+i.brand+")":"")+(i.label?" ["+i.label+"]":""))}
+function pickQtyProduct(k){try{k=decodeURIComponent(k)}catch(e){}qtySelKey=(qtySelKey===k?"":k);renderQtyReport()}
+function renderQtyReport(){var listEl=document.getElementById("qtyProdList"),repEl=document.getElementById("qtyReport");
+  if(!listEl||!repEl)return;
+  var qEl=document.getElementById("qtySearch"),q=(qEl?qEl.value:"").trim().toLowerCase();
+  var seen={},names={};
+  orders.forEach(function(o){(o.items||[]).forEach(function(i){var k=qtyKeyOf(i);
+    seen[k]=(seen[k]||0)+(Number(i.qty)||0);names[k]=qtyNameOf(i)})});
+  var keys=Object.keys(seen).filter(function(k){return !q||names[k].toLowerCase().indexOf(q)>=0})
+    .sort(function(a,b){return seen[b]-seen[a]});
+  listEl.innerHTML=keys.length?keys.slice(0,60).map(function(k){
+    return '<button type="button" class="qtyprod'+(k===qtySelKey?" on":"")+'" onclick="pickQtyProduct(\''+encodeURIComponent(k)+'\')">'+
+      esc(names[k])+'<br><small>કુલ ઓર્ડર (Total ordered): <b>'+seen[k]+' nos</b></small></button>'}).join("")
+    :'<div class="empty">કોઈ પ્રોડક્ટ ઓર્ડર થયો નથી (No product ordered yet)</div>';
+  if(!qtySelKey||!names[qtySelKey]){repEl.innerHTML=q?"":'<div class="hint">ઉપરથી પ્રોડક્ટ પસંદ કરો (Pick a product above)</div>';return}
+  var byDay={},total=0,totalAmt=0;
+  orders.forEach(function(o){var d=new Date(o.date);if(isNaN(d))return;
+    var day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    (o.items||[]).forEach(function(i){if(qtyKeyOf(i)!==qtySelKey)return;
+      var qty=Number(i.qty)||0;byDay[day]=(byDay[day]||0)+qty;total+=qty;totalAmt+=Number(i.total)||0})});
+  var days=Object.keys(byDay).sort().reverse();
+  repEl.innerHTML='<h2 style="margin-top:18px">'+esc(names[qtySelKey])+'</h2>'+
+    days.map(function(day){var d=new Date(day+"T00:00:00");
+      return '<div class="qtyrow2"><span><b>'+d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",weekday:"short"})+'</b></span><span class="q">'+byDay[day]+' nos</span></div>'}).join("")+
+    '<div class="qtyrow2" style="background:#eef9ef;border-color:#57b368"><span><b>કુલ (Total)</b><br><small>'+days.length+' દિવસ (days) • '+money(totalAmt)+'</small></span><span class="q">'+total+' nos</span></div>'}
 /* Rate & Stock list with search. Pending edits live in pendingRateEdits
    (separate from the list), so searching/clearing never loses them. */
 function renderAdminProducts(){var el=document.getElementById("adminProducts");if(!el)return;
@@ -2158,7 +2232,8 @@ function navState(){var parts=[],depth=0;
       if(adminSection!=="orders")depth++;
       if(adminSection==="customers"&&currentCustMobile){depth++;parts.push("custdetail")}
       else if(adminSection==="customers"&&document.getElementById("custSearch").value.trim()){depth++;parts.push("custsearch")}
-      if(adminSection==="rates"&&document.getElementById("rateSearch").value.trim()){depth++;parts.push("ratesearch")}}
+      if(adminSection==="rates"&&document.getElementById("rateSearch").value.trim()){depth++;parts.push("ratesearch")}
+      if(openOrderId&&(adminSection==="orders"||adminSection==="customers")){depth++;parts.push("orderdetail")}}
     else parts.push("login")}
   else if(document.getElementById("ordersView").style.display==="block"){depth=1;parts.push("orders")}
   else{var q=document.getElementById("search").value.trim();
@@ -2190,6 +2265,8 @@ function goBackAction(){
     document.getElementById("cartPanel").classList.remove("open");
     showTab("shop");navScrollTo("mainTabs");return true}
   if(adminIsOpen()){
+    if(adminOK&&openOrderId){openOrderId="";renderAdmin();
+      if(currentCustMobile)showCustomer(currentCustMobile);return true}
     if(adminOK&&adminSection==="customers"&&currentCustMobile){
       currentCustMobile="";document.getElementById("custDetail").innerHTML="";
       document.getElementById("custSearch").value="";renderCustomers();navScrollTo("sec-customers");return true}
