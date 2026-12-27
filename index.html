@@ -1131,19 +1131,30 @@ function statusProgress(status){var labels=["મળ્યો","કન્ફર�
   if(idx==null)idx=0;
   return labels.map(function(label,i){
     return i<labels.length-1?label+" "+(i<=idx?"●":"○")+"━━":label}).join(" ")}
-function waPad(left,right){left=String(left);right=String(right);var w=34,sp=w-left.length-right.length;if(sp<2)sp=2;var s="";for(var i=0;i<sp;i++)s+=" ";return left+s+right}
-function orderText(c,items,sub,del,grand,pay,note,todayNo){var L="━━━━━━━━━━━━━━━",lines=["*RADHA KRISHNA MOTORS*"];
+function waPad(left,right){left=String(left);right=String(right);var w=30,sp=w-left.length-right.length;if(sp<2)sp=2;var s="";for(var i=0;i<sp;i++)s+=" ";return left+s+right}
+function waShortName(n){n=String(n).replace(/Assembly/g,"Assy").replace(/Accelerator/g,"Accel.").replace(/Carburetor/g,"Carb.").replace(/Indicator/g,"Ind.").replace(/Disc Brake Lever/g,"Disc Lever").replace(/\s+/g," ").trim();return n}
+function orderText(c,items,sub,del,grand,pay,note,todayNo){var L="━━━━━━━━━━━━━━━",lines=["🧾 *RADHA KRISHNA MOTORS*"];
   if(todayNo)lines.push("Bill No - "+padBillNo(todayNo));
-  lines.push(L,"Code: "+(c.code||""),"Name: "+c.name,"Garage: "+c.garage,"Mobile: "+c.mobile,"Address: "+c.address);
+  lines.push(L,"👤 "+c.name+(c.code?" ("+c.code+")":""),"🏪 "+c.garage,"📞 "+c.mobile,"📍 "+c.address);
   if(locLink)lines.push("Location: "+locLink);
   if(note)lines.push(note);
-  lines.push(L);
-  items.forEach(function(e){var bl=billItemLines(e);
-    lines.push("*"+bl.top+"*");
-    if((Number(e.qty)||0)<=0)lines.push((bl.subBase?bl.subBase+" — ":"")+"❌ Out of Stock");
-    else lines.push(waPad((bl.subBase?bl.subBase+" ":"")+"x "+e.qty,"= "+money(e.total)))});
-  lines.push(L,waPad("Subtotal",money(sub)),waPad("Delivery",del===0?"FREE":money(del)),
-    waPad("*TOTAL*","*"+money(grand)+"*"),"Payment: "+pay,L,"Delivery: Aaj / Kal (Today / Tomorrow)");
+  lines.push(L,"```");
+  items.forEach(function(e,i){var bl=billItemLines(e),tp=bl.top.split(" • "),nm=waShortName(tp[0]),
+      brand=tp.slice(1).join(" • "),qty=Number(e.qty)||0;
+    if(brand==="General")brand="";
+    var pre=(i+1)+") ",suf=" x"+qty,right=qty<=0?"Out":money(e.total),
+      maxNm=28-right.length-pre.length-suf.length;
+    if(nm.length>maxNm)nm=nm.slice(0,maxNm).trim();
+    lines.push(waPad(pre+nm+suf,right));
+    var detail=[brand,bl.subBase].filter(Boolean).join(" - ");
+    if(qty<=0)detail=(detail?detail+" - ":"")+"Out of Stock";
+    var words=detail.split(" "),cur="";
+    words.forEach(function(w){if(cur&&cur.length+1+w.length>27){lines.push("   "+cur);cur=w}else cur=cur?cur+" "+w:w});
+    if(cur)lines.push("   "+cur)});
+  var payShort=String(pay||"COD").indexOf("UPI")>=0?"UPI":"COD";
+  lines.push("------------------------------",waPad("Subtotal",money(sub)),
+    waPad("Delivery",del===0?"FREE":money(del)),waPad("TOTAL ("+payShort+")",money(grand)),"```",L,
+    "Payment: "+pay,"Delivery: Aaj / Kal (Today / Tomorrow)");
   return lines.join("\n")}
 function finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,useLink){
   upsertLocal(order);save("rkm_orders",localOrders);refreshOrders();
