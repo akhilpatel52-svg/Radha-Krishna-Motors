@@ -254,8 +254,9 @@ body>*:not(#printArea){display:none!important}
 .detailsactions{position:sticky;bottom:-18px;z-index:6;background:#fff;margin:10px -18px -18px;padding:4px 18px 16px;border-top:1px solid #e3e3e3}
 .custbox h2{font-size:20px;margin-bottom:4px;color:#111}
 .custerr{display:none;background:#fdecea;border:1.5px solid #b00020;color:#b00020;border-radius:11px;padding:10px 12px;font-weight:800;font-size:14px;margin-top:12px;line-height:1.5}
+.custrowopen{outline:3px solid var(--darkred);outline-offset:-3px}
 .installbar{margin:10px 0 2px}
-.installbtn{width:100%;background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:14px;padding:12px;font-size:16px;font-weight:800;font-family:inherit}
+.installbtn{width:100%;background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:14px;padding:15px;font-size:19px;font-weight:800;font-family:inherit;cursor:pointer}
 .installhelp{background:var(--soft);border:1.5px solid var(--darkred);border-radius:12px;padding:11px 13px;margin-top:8px;font-size:14px;line-height:1.55;color:#111}
 .card{cursor:pointer}
 #prodOverlay{z-index:260}
@@ -392,22 +393,27 @@ body.admin-open{padding-bottom:0}
     <div id="comingSoonBody"></div>
   </div>
 </div>
+<div class="custoverlay" id="installOverlay" onclick="if(event.target===this)closeInstallHelp()">
+  <div class="custbox" role="dialog" aria-modal="true" aria-label="Install App">
+    <button type="button" class="custclose" aria-label="Close" onclick="closeInstallHelp()">✕</button>
+    <div id="installHelpBody"></div>
+  </div>
+</div>
 <div class="wrap">
+  <div class="banners" id="banners"></div>
   <div class="installbar" id="installBar">
-    <button class="installbtn" id="installBtn" onclick="installApp()">📲 એપ લગાવો (Install App) — ફોન પર આઈકન બનાવો</button>
+    <button class="installbtn" id="installBtn" onclick="installApp()">📲 Install App</button>
     <div class="installhelp" id="installHelp" style="display:none"></div>
   </div>
-  <div class="banners" id="banners"></div>
-  <div class="notice" id="notice" style="display:none"></div>
-  <div class="notice" id="blockedBox" style="display:none;border-color:#b00020;background:#fdecea;color:#b00020"></div>
-  <div class="notice" id="approvalBox" style="display:none;border-color:#57b368;background:#e8f7e9;color:#111"></div>
-  <div class="notice" id="addModeBox" style="display:none;border-color:#57b368;background:#e8f7e9;color:#111"></div>
-
+  <div class="deliveryline" id="deliveryLine">અત્યારે જ ઓર્ડર કરો અને મેળવો તમારી ડિલિવરી આજે જ અથવા કાલે.<span>Order now and get your delivery today or tomorrow.</span></div>
   <div class="tabs" id="mainTabs">
     <button id="tabShop" class="on" onclick="showTab('shop')">🛒 દુકાન (Shop)</button>
     <button id="tabOrders" onclick="showTab('orders')">📦 મારા ઓર્ડર (My Orders)</button>
   </div>
-  <div class="deliveryline" id="deliveryLine">અત્યારે જ ઓર્ડર કરો અને મેળવો તમારી ડિલિવરી આજે જ અથવા કાલે.<span>Order now and get your delivery today or tomorrow.</span></div>
+  <div class="notice" id="notice" style="display:none"></div>
+  <div class="notice" id="blockedBox" style="display:none;border-color:#b00020;background:#fdecea;color:#b00020"></div>
+  <div class="notice" id="approvalBox" style="display:none;border-color:#57b368;background:#e8f7e9;color:#111"></div>
+  <div class="notice" id="addModeBox" style="display:none;border-color:#57b368;background:#e8f7e9;color:#111"></div>
 
   <section id="shopView">
     <input class="search" id="search" placeholder="🔍 શોધો / Search — Activa, 6301, plug, chain..." oninput="render();syncBackNav(false)">
@@ -860,7 +866,7 @@ function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), minOverrides=load("rkm_mins",{}), prodEdits=load("rkm_prod_edits",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
     localOrders=load("rkm_orders",[]), orders=[], customer=restoredCustomer(), codes=load("rkm_codes_v2",{}),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
-var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, orderStatusTab="All", installBarPrevDisplay="", openOrderId="";
+var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", custDetailAtTop=false, orderRangeDays=1, orderStatusTab="All", installBarPrevDisplay="", openOrderId="";
 var adminRevealed=false, titleTaps=0, titleTapTimer=null;
 /* Separate owner Admin link: ?admin=1 or #admin reveals Admin and opens it.
    Normal customer link keeps Admin hidden; 5-tap entry stays as backup. */
@@ -2108,10 +2114,21 @@ function searchCustomer(){var c=findCustomer(document.getElementById("custSearch
   if(!c){currentCustMobile="";
     document.getElementById("custDetail").innerHTML=
       '<div class="empty">ગ્રાહક મળ્યો નહીં — Customer malyo nahi (Not found)</div>';return}
-  showCustomer(c.mobile)}
-function showCustomer(mobile){var list=knownCustomers(),c=null,i;
+  showCustomer(c.mobile,"top")}
+function showCustomer(mobile,mode){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
-  var box=document.getElementById("custDetail");
+  if(!mode&&custDetailAtTop)mode="top";
+  var inline=document.getElementById("custDetail-"+mobile);
+  if(mode==="row"&&currentCustMobile===String(mobile)&&inline&&inline.innerHTML){
+    currentCustMobile="";inline.innerHTML="";renderCustomers();return}
+  var box=(mode!=="top"&&inline)?inline:document.getElementById("custDetail");
+  var topBox=document.getElementById("custDetail");
+  if(topBox&&box!==topBox)topBox.innerHTML="";
+  document.querySelectorAll("[id^='custDetail-']").forEach(function(el){if(el!==box)el.innerHTML=""});
+  custDetailAtTop=(box===topBox);
+  document.querySelectorAll(".custrowopen").forEach(function(el){el.classList.remove("custrowopen")});
+  if(inline&&box===inline&&inline.parentElement){var rb=inline.parentElement.querySelector(".custrow");
+    if(rb)rb.classList.add("custrowopen")}
   if(!c){currentCustMobile="";
     box.innerHTML='<div class="empty">ગ્રાહક મળ્યો નહીં — Customer malyo nahi (Not found)</div>';return}
   currentCustMobile=String(c.mobile);
@@ -2139,7 +2156,7 @@ function updatePendingBadge(){var n=knownCustomers().filter(function(c){return c
   var b=document.getElementById("pendingBadge");
   if(b)b.innerHTML=n?'<br><span class="pendingbadge">⏳ '+n+' કન્ફર્મ બાકી (Pending)</span>':""}
 function custRowHtml(c){
-  return '<div><button class="custrow" onclick="showCustomer(\''+esc(c.mobile)+'\')">'+
+  return '<div><button class="custrow'+(currentCustMobile===String(c.mobile)?" custrowopen":"")+'" onclick="showCustomer(\''+esc(c.mobile)+'\',\'row\')">'+
     "<b>"+esc(c.code||"—")+"</b><br>"+
     "Name: "+esc(c.name||"—")+"<br>"+
     "Garage Name: "+esc(c.garage||"—")+"<br>"+
@@ -2150,7 +2167,7 @@ function custRowHtml(c){
       '<span class="pendingbadge">⏳ કન્ફર્મ બાકી (Pending)</span>')+
     (c.blocked&&!c.removed?"<br>⛔ બ્લોક (Blocked)":"")+"</button>"+
     (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">'+
-      (c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again — Same Code "+esc(c.code||"")+")":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+"</div>"}
+      (c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again — Same Code "+esc(c.code||"")+")":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+'<div id="custDetail-'+esc(c.mobile)+'"></div></div>'}
 function renderCustomers(){var list=knownCustomers(),el=document.getElementById("custList");
   updatePendingBadge();
   if(!el)return;
@@ -2160,7 +2177,8 @@ function renderCustomers(){var list=knownCustomers(),el=document.getElementById(
       :'<div class="empty">હજુ કોઈ ગ્રાહક નથી (No customers yet)</div>')+
     (removed.length?'<h3 style="margin:16px 0 4px">🗑 રિમૂવ કરેલા ગ્રાહક (Removed Customers)</h3>'+
       '<div class="hint">કોડ તે જ નંબર માટે સાચવેલો છે. ફરી કન્ફર્મ કરો તો જૂનો જ કોડ પાછો મળશે.<br>(Code stays reserved for that number. Confirm again to restore the same code.)</div>'+
-      removed.map(custRowHtml).join(""):"")}
+      removed.map(custRowHtml).join(""):"");
+  if(currentCustMobile&&!custDetailAtTop){var keep=currentCustMobile;currentCustMobile="";showCustomer(keep)}}
 function renderAdmin(){if(!adminOK)return;
   updatePinSettingsUI();
   var who=document.getElementById("adminWho");
@@ -2764,6 +2782,7 @@ function navState(){var parts=[],depth=0;
     if(profileEditing&&customer&&customer.mobile){depth++;parts.push("profileedit")}}
   if(openProdId&&navVisible("prodOverlay")){depth++;parts.push("product")}
   if(navVisible("comingSoonOverlay")){depth++;parts.push("comingsoon")}
+  if(navVisible("installOverlay")){depth++;parts.push("installhelp")}
   if(navVisible("printSheet")){depth++;parts.push("print")}
   if(navVisible("payOverlay")){depth++;parts.push("payment")}
   if(navVisible("pinOverlay")){depth++;parts.push("pin")}
@@ -2772,6 +2791,7 @@ function navScrollTo(id){var el=document.getElementById(id);
   if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});
   else window.scrollTo({top:0,behavior:"smooth"})}
 function goBackAction(){
+  if(navVisible("installOverlay")){closeInstallHelp();return true}
   if(navVisible("comingSoonOverlay")){closeComingSoon();return true}
   if(navVisible("payOverlay")){closePaymentPage();return true}
   if(navVisible("pinOverlay")){cancelAdminPin();return true}
@@ -2790,7 +2810,7 @@ function goBackAction(){
       if(currentCustMobile)showCustomer(currentCustMobile);return true}
     if(adminOK&&adminSection==="customers"&&currentCustMobile){
       currentCustMobile="";document.getElementById("custDetail").innerHTML="";
-      document.getElementById("custSearch").value="";renderCustomers();navScrollTo("sec-customers");return true}
+      document.getElementById("custSearch").value="";renderCustomers();return true}
     if(adminOK&&adminSection==="customers"&&document.getElementById("custSearch").value.trim()){
       document.getElementById("custSearch").value="";document.getElementById("custDetail").innerHTML="";
       renderCustomers();return true}
@@ -2871,6 +2891,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
     return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
   }
   function hideInstall(){var b=document.getElementById("installBar");if(b)b.style.display="none";}
+  window.closeInstallHelp=function(){var ov=document.getElementById("installOverlay");if(ov)ov.style.display="none";if(document.body)document.body.style.overflow="";if(window.syncBackNav)syncBackNav(false);};
   if(isStandalone())hideInstall();
   window.addEventListener("beforeinstallprompt",function(e){
     e.preventDefault();deferredPrompt=e;
@@ -2884,18 +2905,37 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
       if(deferredPrompt.userChoice)deferredPrompt.userChoice.then(function(){deferredPrompt=null;});
       return;
     }
-    var help=document.getElementById("installHelp");
-    if(!help)return;
     var ua=navigator.userAgent||"";
     var isiPhone=/iPhone|iPad|iPod/i.test(ua);
-    help.innerHTML=isiPhone
-      ? "📱 <b>iPhone:</b> નીચે <b>Share</b> બટન (⬆️) દબાવો → <b>Add to Home Screen</b> પસંદ કરો → <b>Add</b> દબાવો. એપનું આઈકન ફોન પર બની જશે.<br>(Tap Share → Add to Home Screen → Add)"
-      : "📱 <b>Android:</b> ઉપર <b>⋮</b> મેનૂ દબાવો → <b>Install app</b> અથવા <b>Add to Home screen</b> પસંદ કરો. એપનું આઈકન ફોન પર બની જશે.<br>(Tap ⋮ menu → Install app / Add to Home screen)";
-    help.style.display=help.style.display==="none"?"block":"none";
+    var body=document.getElementById("installHelpBody"),ov=document.getElementById("installOverlay");
+    if(!body||!ov)return;
+    body.innerHTML=isiPhone
+      ? "<h2>📲 iPhone પર એપ લગાવો</h2>"
+        +"<p style='font-size:17px;line-height:1.7'><b>1.</b> નીચે <b>Share</b> બટન દબાવો &nbsp;<span style='font-size:24px'>⬆️</span><br>"
+        +"<b>2.</b> નીચે જઈને <b>Add to Home Screen</b> પસંદ કરો &nbsp;<span style='font-size:22px'>➕</span><br>"
+        +"<b>3.</b> ઉપર <b>Add</b> દબાવો — થઈ ગયું! ✅<br>"
+        +"ફોનની home screen પર <b>Radha Krishna Motors</b> નું આઈકન બની જશે.</p>"
+        +"<hr style='border:none;border-top:1px solid #ddd;margin:12px 0'>"
+        +"<p style='font-size:16px;line-height:1.7'><b>iPhone par app lagao:</b><br>"
+        +"<b>1.</b> Niche <b>Share</b> button dabao ⬆️<br>"
+        +"<b>2.</b> <b>Add to Home Screen</b> chuno ➕<br>"
+        +"<b>3.</b> Upar <b>Add</b> dabao — ho gaya! ✅<br>"
+        +"Phone ki home screen par app ka icon ban jayega.</p>"
+        +"<p style='font-size:14px;color:#555'>નોંધ: WhatsApp ની અંદર Share બટન ન દેખાય તો લિંક કોપી કરીને <b>Safari</b> માં ખોલો, પછી આ જ સ્ટેપ કરો.<br>(WhatsApp ke andar Share na dikhe to link copy karke Safari me kholo, phir yehi step karo.)</p>"
+      : "<h2>📲 Android પર એપ લગાવો</h2>"
+        +"<p style='font-size:17px;line-height:1.7'><b>1.</b> ઉપર <b>⋮</b> મેનૂ દબાવો<br>"
+        +"<b>2.</b> <b>Install app</b> અથવા <b>Add to Home screen</b> પસંદ કરો<br>"
+        +"<b>3.</b> <b>Install / Add</b> દબાવો — થઈ ગયું! ✅</p>"
+        +"<hr style='border:none;border-top:1px solid #ddd;margin:12px 0'>"
+        +"<p style='font-size:16px;line-height:1.7'><b>Android par app lagao:</b><br>"
+        +"<b>1.</b> Upar <b>⋮</b> menu dabao<br>"
+        +"<b>2.</b> <b>Install app</b> ya <b>Add to Home screen</b> chuno<br>"
+        +"<b>3.</b> <b>Install / Add</b> dabao — ho gaya! ✅</p>";
+    ov.style.display="flex";if(document.body)document.body.style.overflow="hidden";if(window.syncBackNav)syncBackNav(false);
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=95;
+  var APP_VERSION=96;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
