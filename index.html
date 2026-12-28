@@ -825,7 +825,7 @@ var FB_CONFIG={apiKey:"AIzaSyDBsxyC6om-7FPwVj1rGYK-zZuIrssMxMs",authDomain:"radh
 var ADMIN_EMAILS=["radhakrishnamotors52@gmail.com","jadugar-admin@radhakrishnamotors.in"];
 var fbAuth=null,fbDb=null,remoteMine=[],remoteAll=null,remoteCustomers=[],customerBlocked=false,
     metaExists=false,customerSyncMobile="",unsubMine=null,unsubCustDoc=null,unsubAdminOrders=null,unsubAdminCust=null,
-    customerApproved=null,approvalMobile="",fbUnavailable=false;
+    customerApproved=null,approvalMobile="",fbUnavailable=false,authReady=false,pendingSyncCustomer=null,adminLoginBusy=false,custFetchRetries=0;
 (function(){var a=load("rkm_approval",null);
   if(customer&&customer.mobile&&a&&String(a.mobile)===String(customer.mobile)&&typeof a.approved==="boolean"){
     customerApproved=a.approved;approvalMobile=String(customer.mobile)}
@@ -1683,21 +1683,21 @@ function closeAdmin(){document.getElementById("adminPanel").classList.remove("op
   renderBanners();setBlockedUI(customerBlocked);showTab(adminReturnTab||"shop");
   document.getElementById("mainTabs").scrollIntoView({behavior:"smooth"})}
 function backToShop(){adminReturnTab="shop";closeAdmin()}
-function adminLogin(){var email=document.getElementById("adminEmail").value.trim().toLowerCase(),
+function adminLogin(){adminLoginBusy=true;var email=document.getElementById("adminEmail").value.trim().toLowerCase(),
     pass=document.getElementById("adminPass").value;
-  if(!fbAuth){btnFeedback("loginBtn","ઈન્ટરનેટ નથી, પછી પ્રયાસ કરો (No internet, try again)","લોગિન કરો (Login)");return}
-  if(ADMIN_EMAILS.indexOf(email)<0){btnFeedback("loginBtn","આ Admin email નથી (Not an admin email)","લોગિન કરો (Login)");return}
+  if(!fbAuth){adminLoginBusy=false;btnFeedback("loginBtn","ઈન્ટરનેટ નથી, પછી પ્રયાસ કરો (No internet, try again)","લોગિન કરો (Login)");return}
+  if(ADMIN_EMAILS.indexOf(email)<0){adminLoginBusy=false;btnFeedback("loginBtn","આ Admin email નથી (Not an admin email)","લોગિન કરો (Login)");return}
   btnFeedback("loginBtn","લોગિન થાય છે... (Logging in...)","લોગિન કરો (Login)");
   fbAuth.signInWithEmailAndPassword(email,pass).then(function(cred){
     if(!cred||!cred.user||ADMIN_EMAILS.indexOf(String(cred.user.email||"").toLowerCase())<0){
       if(fbAuth)fbAuth.signOut();
       btnFeedback("loginBtn","આ Admin email નથી (Not an admin email)","લોગિન કરો (Login)");return}
-    adminOK=true;rememberAdminEmail(cred.user.email);document.getElementById("adminPass").value="";
+    adminOK=true;adminLoginBusy=false;pendingSyncCustomer=null;rememberAdminEmail(cred.user.email);document.getElementById("adminPass").value="";
     document.getElementById("adminLogin").style.display="none";
     document.getElementById("adminBody").style.display="block";
     startAdminListeners();showAdminSection("orders");renderAdmin();updateApprovalUI();render();renderCart();
     if(!metaExists)saveMeta();
-  }).catch(function(){
+  }).catch(function(){adminLoginBusy=false;
     btnFeedback("loginBtn","Email કે password ખોટો છે (Wrong email or password)","લોગિન કરો (Login)")})}
 function adminSignOut(){adminOK=false;pinPending=null;pinPendingCancel=null;remoteAll=null;remoteCustomers=[];
   if(unsubAdminOrders){unsubAdminOrders();unsubAdminOrders=null}
@@ -2156,11 +2156,13 @@ function startAdminListeners(){if(!fbDb||!adminOK)return;
   if(!unsubAdminOrders)unsubAdminOrders=fbDb.collection("orders").onSnapshot(function(snap){
     remoteAll=snap.docs.map(docToOrder);refreshOrders();
     if(adminOK){renderAdmin();renderMyOrders();if(currentCustMobile)showCustomer(currentCustMobile)}
-  },function(){unsubAdminOrders=null});
+  },function(){unsubAdminOrders=null;
+    if(adminOK)setTimeout(function(){if(adminOK)startAdminListeners()},3000)});
   if(!unsubAdminCust)unsubAdminCust=fbDb.collection("customers").onSnapshot(function(snap){
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
-  },function(){unsubAdminCust=null;fetchAdminCustomers()})}
+  },function(){unsubAdminCust=null;fetchAdminCustomers();
+    if(adminOK)setTimeout(function(){if(adminOK)startAdminListeners()},3000)})}
 /* Direct fetch fallback: if the live listener is stuck/empty, Admin
    Customers still gets every customer with request time. */
 var custFetchBusy=false;
@@ -2169,8 +2171,19 @@ function fetchAdminCustomers(){if(!fbDb||!adminOK||custFetchBusy)return;
   fbDb.collection("customers").get().then(function(snap){
     custFetchBusy=false;
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
+    custFetchRetries=0;
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
-  }).catch(function(){custFetchBusy=false})}
+  }).catch(function(){custFetchBusy=false;
+    /* Session replaced by a customer sign-in: Admin list would stay
+       silently empty. Say so by returning to the Admin login form. */
+    var cur=fbAuth&&fbAuth.currentUser;
+    if(adminOK&&cur&&!isAdminEmail(cur.email)){adminOK=false;remoteCustomers=[];
+      document.getElementById("adminBody").style.display="none";
+      document.getElementById("adminLogin").style.display="block";
+      document.getElementById("adminEmail").value=savedAdminEmail();
+      updateAdminVisibility();return}
+    if(adminOK&&custFetchRetries<3){custFetchRetries++;
+      setTimeout(function(){fetchAdminCustomers()},2500)}})}
 function confirmCustomer(mobile){doConfirmCustomer(mobile)} /* Owner 2026-12-27: no PIN on customer confirm; PIN stays for batch saves, block/remove etc. */
 function doConfirmCustomer(mobile){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
@@ -2327,6 +2340,7 @@ function syncCustomer(c){if(!c||!c.mobile)return;
   if(!fbAuth||!fbDb){markFbUnavailable();return}
   var cur=fbAuth.currentUser;
   if(adminOK||(cur&&isAdminEmail(cur.email))){ensureCustomerDocAsAdmin(c);return}
+  if(!authReady||adminLoginBusy){pendingSyncCustomer=c;return}
   var mobile=String(c.mobile),email=mobile+"@rkm.customer",pass="rkm-"+mobile;
   if(customerSyncMobile===mobile&&cur&&String(cur.email||"").toLowerCase()===email){ensureCustomerDoc(c);return;}
   customerSyncMobile=mobile;
@@ -2344,17 +2358,24 @@ function initFirebase(){if(typeof firebase==="undefined"){markFbUnavailable();re
     if(doc.exists)applyMeta(doc.data());
   },function(){});
   fbAuth.onAuthStateChanged(function(user){
-    if(user&&isAdminEmail(user.email)){adminOK=true;rememberAdminEmail(user.email);startAdminListeners();
+    var firstAuth=!authReady;authReady=true;
+    if(user&&isAdminEmail(user.email)){adminOK=true;pendingSyncCustomer=null;rememberAdminEmail(user.email);startAdminListeners();
       if(customer&&customer.mobile)ensureCustomerDocAsAdmin(customer);
       updateApprovalUI();render();renderCart();
       if(adminIsOpen()){document.getElementById("adminLogin").style.display="none";
         document.getElementById("adminBody").style.display="block";showAdminSection("orders");renderAdmin()}
       if(!metaExists){fbDb.collection("meta").doc("settings").get().then(function(doc){
         if(!doc.exists)saveMeta()}).catch(function(){})}}
-    else if(!user){adminOK=false;updateAdminVisibility();updateApprovalUI();render();renderCart()}
-    else if(customer&&customer.mobile&&!adminOK)syncCustomer(customer);
+    else if(!user){adminOK=false;updateAdminVisibility();updateApprovalUI();render();renderCart();
+      if(!adminLoginBusy){var pc=pendingSyncCustomer;pendingSyncCustomer=null;
+        if(pc)syncCustomer(pc);else if(customer&&customer.mobile)syncCustomer(customer)}}
+    else if(!adminOK){var pc2=pendingSyncCustomer;pendingSyncCustomer=null;
+      if(pc2)syncCustomer(pc2);else if(customer&&customer.mobile)syncCustomer(customer)}
   });
-  if(customer&&customer.mobile)syncCustomer(customer)}
+  /* While Admin is open, refresh customers periodically so a new
+     request + pending badge appear even if the live listener stalls. */
+  setInterval(function(){if(adminOK&&adminIsOpen()&&!document.hidden){
+    startAdminListeners();fetchAdminCustomers()}},30000)}
 
 
 /* ===== Global back arrow + phone back button (2026-12-27) =====
@@ -2514,7 +2535,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=84;
+  var APP_VERSION=85;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
