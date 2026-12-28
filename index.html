@@ -244,6 +244,12 @@ body>*:not(#printArea){display:none!important}
 .installhelp{background:var(--soft);border:1.5px solid var(--darkred);border-radius:12px;padding:11px 13px;margin-top:8px;font-size:14px;line-height:1.55;color:#111}
 .card{cursor:pointer}
 #prodOverlay{z-index:260}
+#payOverlay{z-index:300}
+.paybox{text-align:center}
+.paybox h2{padding-right:52px}
+.payamt{font-size:34px;font-weight:900;color:#111;margin:6px 0}
+.payqr{display:block;margin:12px auto;max-width:300px;width:86%;border-radius:12px;border:1px solid var(--line)}
+.payupi{font-size:18px;font-weight:800;word-break:break-all}
 .prodbox{max-width:520px}
 .prodbox .bigimg{width:100%;max-height:54vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;display:block}
 .prodbox h2{padding-right:52px;margin-top:12px}
@@ -341,6 +347,12 @@ header{padding-left:72px}
     <div id="prodBody"></div>
   </div>
 </div>
+<div class="custoverlay" id="payOverlay" onclick="if(event.target===this)closePaymentPage()">
+  <div class="custbox paybox" role="dialog" aria-modal="true" aria-label="UPI Payment">
+    <button type="button" class="custclose" aria-label="Close" onclick="closePaymentPage()">✕</button>
+    <div id="payBody"></div>
+  </div>
+</div>
 <div class="wrap">
   <div class="installbar" id="installBar">
     <button class="installbtn" id="installBtn" onclick="installApp()">📲 એપ લગાવો (Install App) — ફોન પર આઈકન બનાવો</button>
@@ -350,6 +362,7 @@ header{padding-left:72px}
   <div class="notice" id="notice" style="display:none"></div>
   <div class="notice" id="blockedBox" style="display:none;border-color:#b00020;background:#fdecea;color:#b00020"></div>
   <div class="notice" id="approvalBox" style="display:none;border-color:#57b368;background:#e8f7e9;color:#111"></div>
+  <div class="notice" id="addModeBox" style="display:none;border-color:#57b368;background:#e8f7e9;color:#111"></div>
 
   <div class="tabs" id="mainTabs">
     <button id="tabShop" class="on" onclick="showTab('shop')">🛒 દુકાન (Shop)</button>
@@ -402,7 +415,7 @@ header{padding-left:72px}
       <label id="upiToggle" onclick="toggleUpi(event)" style="cursor:pointer"><input type="radio" name="pay" value="UPI Prepaid" checked style="pointer-events:none"> UPI Prepaid <span id="upiArrow">▲</span><br><small>પહેલા પેમેન્ટ — UPI ID / QR જોવા દબાવો (Tap to see UPI ID / QR)</small></label>
     </div>
     <div id="upiBox"></div>
-    <a class="btn green" id="orderBtn" href="#" onclick="return placeOrder(false,this)" style="display:block;text-align:center;text-decoration:none">ઓર્ડર મોકલો (Place Order)</a>
+    <a class="btn green" id="orderBtn" href="#" onclick="return placeOrder(false,this)" style="display:block;text-align:center;text-decoration:none">💳 પેમેન્ટ કરીને ઓર્ડર મોકલો (Pay &amp; Place Order)</a>
     <div id="addToPrev"></div>
   </section>
 
@@ -1028,7 +1041,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
       :'<div class="empty">કાર્ટ ખાલી છે (Cart is empty)</div>';
     document.getElementById("cartSummary").innerHTML=customerBlocked?'<div class="hint"><b>તમારું એકાઉન્ટ અત્યારે બંધ છે. રેટ અને ઓર્ડર બંધ છે.</b><br>(Your account is currently blocked. Rates and ordering are closed.)</div>':(!customer||!customer.mobile)?'<div class="hint"><b>👤 લોગિન કરો (Login)</b><br>રેટ અને ઓર્ડર માટે પહેલા તમારી વિગત ભરો.<br>(Fill your details first for rates and ordering.)</div><button class="btn" onclick="openDetailsForm()">👤 લોગિન (Login)</button>':'<div class="hint"><b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)</div>';
     renderUpiBox(0);
-    document.getElementById("addToPrev").innerHTML="";
+    document.getElementById("addToPrev").innerHTML="";renderAddModeBox();
     renderEmptyCartBtn(es);
     renderCustomer();renderCartBar();return}
   document.getElementById("cartItems").innerHTML=es.length?es.map(function(e){
@@ -1048,9 +1061,18 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
   renderEmptyCartBtn(es);
   renderUpiBox(grand);
   var prev=orders.length?orders[orders.length-1]:null,box=document.getElementById("addToPrev");
-  if(prev&&(prev.status==="Received"||prev.status==="Order Mila"||prev.status==="Confirm")&&es.length){
-    box.innerHTML='<a class="btn white" href="#" style="display:block;text-align:center;text-decoration:none" onclick="return placeOrder(true,this)">➕ પાછલા ઓર્ડર ('+esc(prev.id)+') માં ઉમેરો (Add to Previous Order)</a>'+
-    '<div class="hint">તમારો પાછલો ઓર્ડર હજુ Packed નથી થયો, એટલે એમાં વસ્તુ ઉમેરી શકો છો.</div>'}
+  var tgt=addTargetOrder();
+  renderAddModeBox();
+  if(tgt){
+    var newSub=(Number(tgt.subtotal)||0)+sub,newGrand=newSub+deliveryCharge(newSub);
+    var extra=newGrand-(Number(tgt.total)||0);
+    box.innerHTML='<div class="hint">➕ આ વસ્તુઓ <b>'+esc(addTargetLabel(tgt))+'</b> માં જ ઉમેરાશે. નવું કુલ: <b>'+money(newGrand)+'</b>'+
+      (extra>0?' • વધારાનું પેમેન્ટ: <b>'+money(extra)+'</b>':' • વધારાનું પેમેન્ટ નથી')+
+      '<br>(These items will be added to the same bill. New total '+money(newGrand)+(extra>0?", extra payment "+money(extra):", no extra payment")+'.)</div>'+
+      '<button type="button" class="btn white" onclick="cancelAddItems()">✕ આ બિલમાં નહીં, નવો ઓર્ડર કરવો છે (Cancel — place a new order instead)</button>'}
+  else if(prev&&canAddToOrder(prev)&&es.length){
+    box.innerHTML='<a class="btn white" href="#" style="display:block;text-align:center;text-decoration:none" onclick="return placeOrder(\''+prev.id+'\',this)">➕ પાછલા ઓર્ડર ('+esc(addTargetLabel(prev))+') માં ઉમેરો (Add to Previous Order)</a>'+
+    '<div class="hint">તમારો પાછલો ઓર્ડર હજુ Packed નથી થયો, એટલે એમાં વસ્તુ ઉમેરી શકો છો. My Orders માંથી પણ Add Items કરી શકો છો.</div>'}
   else if(prev&&prev.status==="Packed"&&es.length){
     box.innerHTML='<div class="hint">પાછલો ઓર્ડર Packed થઈ ગયો છે, એમાં હવે ઉમેરી શકાશે નહીં. નવો ઓર્ડર કરો. (Previous order is Packed — please place a new order.)</div>'}
   else box.innerHTML="";
@@ -1333,48 +1355,138 @@ function finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,useLink){
   var url="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg);
   if(link&&useLink){link.href=url;return true}
   location.href=url;return false}
-function placeOrder(addToPrev,link){if(placingOrder)return false;
+/* ===== Payment page first, then order (owner 2026-12-28) =====
+   Place Order dabane par pehle payment page khulta hai: bada QR, UPI ID
+   copy, Pay via UPI App (amount sathe). "Payment ho gaya, Order bhejo"
+   dabane par hi order Admin/WhatsApp par jay chhe. Add Items ma fakt
+   vadharana amount nu payment. */
+var pendingPay=null;
+var addTargetId=load("rkm_add_target","")||"";
+function canAddToOrder(o){return !!o&&["Order Mila","Received","Confirm"].indexOf(o.status)>=0}
+function findOrderById(id){for(var i=0;i<orders.length;i++)if(orders[i].id===id)return orders[i];return null}
+function addTargetOrder(){if(!addTargetId)return null;var o=findOrderById(addTargetId);
+  if(!o||!canAddToOrder(o)||!customer||!customer.mobile||!o.customer||
+     String(o.customer.mobile)!==String(customer.mobile))return null;return o}
+function addTargetLabel(o){var no=todayNoOf(o);return no?billNoLabel(no):"Order "+o.id}
+function setAddTarget(id){addTargetId=id||"";save("rkm_add_target",addTargetId)}
+function renderAddModeBox(){var box=document.getElementById("addModeBox");if(!box)return;
+  var tgt=addTargetOrder();
+  if(!tgt){box.style.display="none";box.innerHTML="";return}
+  box.style.display="block";
+  box.innerHTML="➕ <b>Add Items ચાલુ છે:</b> કાર્ટમાં જે વસ્તુ નાખશો એ <b>"+esc(addTargetLabel(tgt))+
+    "</b> માં જ ઉમેરાશે. વસ્તુ પસંદ કરીને કાર્ટમાંથી પેમેન્ટ કરો."+
+    "<br>(Add Items is ON: items you put in the cart will be added to this same bill.)"+
+    '<button type="button" class="btn white" onclick="cancelAddItems()">✕ Add Items બંધ કરો (Cancel Add Items)</button>'}
+function startAddItems(id){var o=findOrderById(id);
+  if(!o||!canAddToOrder(o)){alert("આ ઓર્ડર Packed થઈ ગયો છે, એમાં હવે વસ્તુ ઉમેરી શકાશે નહીં.\n(This order is Packed — items cannot be added now.)");
+    renderMyOrders();return}
+  setAddTarget(id);showTab("shop");renderAddModeBox();renderCart();
+  var mb=document.getElementById("mainTabs");
+  if(mb&&mb.scrollIntoView)mb.scrollIntoView({behavior:"smooth"});
+  alert("➕ Add Items ચાલુ થયું — "+addTargetLabel(o)+"\nહવે વસ્તુ પસંદ કરીને કાર્ટમાં નાખો, પછી કાર્ટમાંથી પેમેન્ટ કરો. વસ્તુ આ જ બિલમાં ઉમેરાશે.\n(Add Items ON — pick items, put them in the cart, then pay from the cart. They will be added to this same bill.)")}
+function cancelAddItems(){setAddTarget("");renderAddModeBox();renderCart()}
+function prepareOrder(addToPrev){
   var es=cartEntries();
   if(customer&&customer.mobile&&customerBlocked){setBlockedUI(true);var bb0=document.getElementById("blockedBox");
-    if(bb0&&bb0.scrollIntoView)bb0.scrollIntoView({behavior:"smooth"});return false}
+    if(bb0&&bb0.scrollIntoView)bb0.scrollIntoView({behavior:"smooth"});return null}
   if(customer&&customer.mobile&&isApprovalGated()){updateApprovalUI();var ab0=document.getElementById("approvalBox");
-    if(ab0&&ab0.scrollIntoView)ab0.scrollIntoView({behavior:"smooth"});return false}
+    if(ab0&&ab0.scrollIntoView)ab0.scrollIntoView({behavior:"smooth"});return null}
   if(!customer||!customer.mobile){var ic={name:document.getElementById("cName").value.trim(),
       garage:document.getElementById("cGarage").value.trim(),
       mobile:document.getElementById("cMobile").value.trim(),
       address:document.getElementById("cAddress").value.trim()};
-    if(!validCust(ic)){openDetailsForm();return false}}
-  if(!es.length){alert("કાર્ટ ખાલી છે (Cart is empty)");return false}
+    if(!validCust(ic)){openDetailsForm();return null}}
+  if(!es.length){alert("કાર્ટ ખાલી છે — પહેલા વસ્તુ કાર્ટમાં નાખો (Cart is empty — add items first)");return null}
   if(customerBlocked){setBlockedUI(true);var bb=document.getElementById("blockedBox");
-    if(bb&&bb.scrollIntoView)bb.scrollIntoView({behavior:"smooth"});return false}
-  var c=getCustomer();if(!c)return false;
+    if(bb&&bb.scrollIntoView)bb.scrollIntoView({behavior:"smooth"});return null}
+  var c=getCustomer();if(!c)return null;
   if(isApprovalGated()){updateApprovalUI();var ab=document.getElementById("approvalBox");
-    if(ab&&ab.scrollIntoView)ab.scrollIntoView({behavior:"smooth"});return false}
-  var sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del,pay=payMode(),now=new Date();
+    if(ab&&ab.scrollIntoView)ab.scrollIntoView({behavior:"smooth"});return null}
+  var sub=cartSubtotal(),del=deliveryCharge(sub),grand=sub+del,pay=payMode();
   var snap=es.map(function(e){return{id:e.p.id,label:e.v.label,name:itemName(e.p,e.v),
     product:e.p.name,brand:e.p.brand||"",vehicle:e.p.vehicle||"",cat:e.p.cat||"",
     qty:e.qty,rate:rateOf(e.p,e.v),pack:e.p.pack||1,total:e.total}});
-  var order,note="";
-  if(addToPrev&&orders.length){order=orders[orders.length-1];
-    order.items=order.items.concat(snap);order.subtotal+=sub;
-    order.delivery=deliveryCharge(order.subtotal);order.total=order.subtotal+order.delivery;order.payment=pay;
-    note="Added items to order "+order.id+" (updated total "+money(order.total)+")";
-    sub=order.subtotal;del=order.delivery;grand=order.total;snap=order.items;
-    return finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,true)}
+  var target=null;
+  if(addToPrev===true)target=addTargetOrder()||(orders.length?orders[orders.length-1]:null);
+  else if(typeof addToPrev==="string"&&addToPrev)target=findOrderById(addToPrev);
+  else target=addTargetOrder();
+  if(target){
+    if(!canAddToOrder(target)){alert("આ ઓર્ડર Packed થઈ ગયો છે, એમાં હવે વસ્તુ ઉમેરી શકાશે નહીં. નવો ઓર્ડર કરો.\n(This order is Packed — please place a new order.)");
+      if(addTargetId===target.id)cancelAddItems();return null}
+    var newSub=(Number(target.subtotal)||0)+sub,newDel=deliveryCharge(newSub),newGrand=newSub+newDel;
+    return{c:c,snap:snap,sub:sub,del:del,grand:grand,pay:pay,targetId:target.id,
+      newSub:newSub,newDel:newDel,newGrand:newGrand,
+      amountDue:Math.max(newGrand-(Number(target.total)||0),0)}}
+  return{c:c,snap:snap,sub:sub,del:del,grand:grand,pay:pay,targetId:"",
+    newSub:sub,newDel:del,newGrand:grand,amountDue:grand}}
+function openPaymentPage(prep){pendingPay=prep;
+  var amt=prep.amountDue,isAdd=!!prep.targetId;
+  var tgt=isAdd?findOrderById(prep.targetId):null;
+  var head=isAdd?"➕ "+esc(tgt?addTargetLabel(tgt):"")+" માં વસ્તુ ઉમેરો (Add Items)":
+    "💳 પેમેન્ટ કરો (Make Payment)";
+  var amtHtml=amt>0?
+    '<div>UPI પર આટલા મોકલો (Pay this amount)</div><div class="payamt">'+money(amt)+"</div>":
+    '<div class="payamt">₹0</div><div class="hint">વધારાનું પેમેન્ટ નથી — ડિલિવરી ચાર્જ ઓછો થવાથી કુલ વધ્યું નથી. સીધો ઓર્ડર મોકલો.<br>(No extra payment — delivery charge dropped, so the total did not rise.)</div>';
+  var payBtn=amt>0?'<a class="btn green" href="upi://pay?pa='+OWNER_UPI+
+    '&pn=Radha%20Krishna%20Motors&am='+amt+'&cu=INR">📱 UPI એપથી પેમેન્ટ કરો (Pay via UPI App) — '+money(amt)+"</a>":"";
+  document.getElementById("payBody").innerHTML=
+    "<h2>"+head+"</h2>"+
+    (isAdd?'<div class="hint">નવું કુલ (New Total): <b>'+money(prep.newGrand)+
+      "</b> • પહેલા ચૂકવેલું બાદ કરતાં વધારાનું પેમેન્ટ નીચે છે.</div>":
+      '<div class="hint">પહેલા પેમેન્ટ કરો, પછી નીચેનું બટન દબાવો એટલે ઓર્ડર દુકાને જશે.<br>(Pay first, then tap the button below to send the order.)</div>')+
+    amtHtml+
+    (amt>0?'<img class="payqr" src="'+IMGS.upi+'" alt="UPI QR">'+
+      '<div>UPI ID</div><div class="payupi">'+OWNER_UPI+"</div>"+
+      '<button type="button" class="btn white" onclick="copyUpi(this)">📋 UPI ID કૉપી કરો (Copy UPI ID)</button>'+
+      payBtn+
+      '<div class="hint">QR સ્કેન કરો અથવા UPI ID પર પેમેન્ટ કરો. પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો.<br>(Scan the QR or pay on the UPI ID. Send the payment screenshot on WhatsApp.)</div>':"")+
+    '<button type="button" class="btn green" id="payDoneBtn" onclick="confirmPaymentAndOrder()">'+
+      (amt>0?"✅ પેમેન્ટ થઈ ગયું, ઓર્ડર મોકલો (Payment Done, Send Order)":
+             "✅ ઓર્ડર મોકલો (Send Order)")+"</button>"+
+    '<button type="button" class="btn white" onclick="closePaymentPage()">✕ પાછા જાઓ (Go Back)</button>';
+  document.getElementById("payOverlay").style.display="flex";
+  if(document.body)document.body.style.overflow="hidden";
+  syncBackNav(false)}
+function closePaymentPage(){pendingPay=null;
+  document.getElementById("payOverlay").style.display="none";
+  if(document.body)document.body.style.overflow="";syncBackNav(false)}
+function confirmPaymentAndOrder(){if(placingOrder||!pendingPay)return;
+  var prep=pendingPay;pendingPay=null;
+  document.getElementById("payOverlay").style.display="none";
+  if(document.body)document.body.style.overflow="";
+  doPlaceOrder(prep)}
+function placeOrder(addToPrev,link){if(placingOrder)return false;
+  var prep=prepareOrder(addToPrev);if(!prep)return false;
+  openPaymentPage(prep);return false}
+function doPlaceOrder(prep){
+  var c=prep.c,snap=prep.snap,pay=prep.pay,now=new Date(),order,note="";
+  var payNote=prep.amountDue>0?
+    "💳 UPI Payment: "+money(prep.amountDue)+" moklya chhe (customer) — screenshot mokalsho":
+    "💳 Vadhaaranu payment nathi (no extra payment)";
+  if(prep.targetId){order=findOrderById(prep.targetId);
+    if(!order||!canAddToOrder(order)){
+      alert("આ ઓર્ડર Packed થઈ ગયો છે, એમાં હવે વસ્તુ ઉમેરી શકાશે નહીં.\n(This order is Packed — items cannot be added now.)");
+      if(addTargetId===prep.targetId)cancelAddItems();renderMyOrders();return}
+    order.items=(order.items||[]).concat(snap);order.subtotal=prep.newSub;
+    order.delivery=prep.newDel;order.total=prep.newGrand;order.payment=pay;
+    note="➕ Added items to "+addTargetLabel(order)+" (updated total "+money(order.total)+")\n"+payNote;
+    setAddTarget("");renderAddModeBox();
+    finishPlaceOrder(order,c,order.items,prep.newSub,prep.newDel,prep.newGrand,pay,note,null,false);
+    return}
   order={id:"RKM-"+now.getTime().toString().slice(-6),date:now.toISOString(),customer:c,items:snap,
-    subtotal:sub,delivery:del,total:grand,payment:pay,status:"Order Mila",location:locLink};
+    subtotal:prep.sub,delivery:prep.del,total:prep.grand,payment:pay,status:"Order Mila",location:locLink};
+  note=payNote;
   if(!fbDb){order.todayNo=fallbackTodayNo(order.date);
-    return finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,true)}
+    finishPlaceOrder(order,c,snap,prep.sub,prep.del,prep.grand,pay,note,null,false);return}
   placingOrder=true;
   allocateTodayNo(order).then(function(res){
     if(res&&res.n)order.todayNo=res.n;
     if(res&&res.timeout)order.todayNoPending=true;
     placingOrder=false;
-    finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,false);
+    finishPlaceOrder(order,c,snap,prep.sub,prep.del,prep.grand,pay,note,null,false);
   },function(){
     order.todayNo=fallbackTodayNo(order.date);placingOrder=false;
-    finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,false)});
-  return false}
+    finishPlaceOrder(order,c,snap,prep.sub,prep.del,prep.grand,pay,note,null,false)})}
 var STATUS_GU={"Order Mila":"ઓર્ડર મળ્યો (Order Mila)","Received":"મળ્યો (Received)","Confirm":"કન્ફર્મ (Confirm)","Packed":"પેક થયો (Packed)","Out for delivery":"ડિલિવરી પર નીકળ્યો (Out for delivery)","Delivered":"મળી ગયો (Delivered)"};
 
 /* ===== Bill PDF + quantity edit (partial / zero stock) ===== */
@@ -1524,6 +1636,8 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
     billNoteHtml(o)+
     (qtyChanges(o).length?'<div class="bill-note">✏️ જથ્થો દુકાને બદલ્યો છે — ઉપર નવું બિલ જુઓ (Quantity updated by shop — see updated bill above)</div>':"")+
     (admin?adminControls:
+      ((!hideAmounts&&canAddToOrder(o))?'<button class="btn green" onclick="startAddItems(\''+o.id+'\')">➕ આ ઓર્ડરમાં વસ્તુ ઉમેરો (Add Items)</button>'+
+        '<div class="hint">ઓર્ડર Packed થાય એ પહેલા આ જ બિલમાં વસ્તુ ઉમેરી શકો છો. (Add items to this same bill before it is Packed.)</div>':"")+
       ((!hideAmounts)?'<button class="btn" onclick="saveBillPdf(\''+o.id+'\')">📄 બિલ સેવ કરો (Save PDF)</button>':"")+
       '<div class="bill-foot">🙏 આભાર! (Thank you!)<br>બીજા પાર્ટ્સ જોઈએ તો WhatsApp કરો: '+
       '<a href="https://wa.me/918128146802">81281 46802</a></div>')+
@@ -2408,12 +2522,14 @@ function navState(){var parts=[],depth=0;
     if(profileEditing&&customer&&customer.mobile){depth++;parts.push("profileedit")}}
   if(openProdId&&navVisible("prodOverlay")){depth++;parts.push("product")}
   if(navVisible("printSheet")){depth++;parts.push("print")}
+  if(navVisible("payOverlay")){depth++;parts.push("payment")}
   if(navVisible("pinOverlay")){depth++;parts.push("pin")}
   return{depth:depth,sig:parts.join("|")}}
 function navScrollTo(id){var el=document.getElementById(id);
   if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});
   else window.scrollTo({top:0,behavior:"smooth"})}
 function goBackAction(){
+  if(navVisible("payOverlay")){closePaymentPage();return true}
   if(navVisible("pinOverlay")){cancelAdminPin();return true}
   if(navVisible("printSheet")){closePrintSheet();return true}
   if(openProdId&&navVisible("prodOverlay")){closeProduct();return true}
@@ -2535,7 +2651,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=85;
+  var APP_VERSION=86;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
