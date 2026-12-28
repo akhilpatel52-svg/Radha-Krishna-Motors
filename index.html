@@ -338,6 +338,14 @@ body.admin-open{padding-bottom:0}
 .comingsoonlist{list-style:none;margin-top:10px;border-top:1px dashed var(--line)}
 .comingsoonlist li{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px dashed var(--line);font-size:16px;font-weight:800;color:#111;line-height:1.35}
 .comingsoonlist .csno{flex:0 0 30px;height:30px;border-radius:50%;background:#8fd694;border:1.5px solid #57b368;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900}
+
+/* Customer address wrap (2026-12-28): lamba address 2-3 line me pura dikhe,
+   side me kata na ho. Amount/rate wale nowrap ko nahi chheda. */
+.addrwrap{white-space:normal!important;overflow-wrap:anywhere;word-break:break-word;min-width:0}
+.line.addrline{align-items:flex-start}
+.line.addrline>span{flex:0 0 auto}
+.line.addrline>b.addrwrap{flex:1 1 auto;text-align:right;line-height:1.5}
+.profileline,.bill-garage,.bill-customer,.ordsum-who,.pr-meta,#custSaved{overflow-wrap:anywhere;word-break:break-word;white-space:normal}
 </style>
 </head>
 <body>
@@ -1177,7 +1185,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
 function renderCustomer(){updateLoginButton();
   var saved=document.getElementById("custSaved"),form=document.getElementById("custForm");
   if(customer&&customer.mobile){saved.style.display="block";form.style.display="none";
-    saved.innerHTML="👤 <b>"+esc(customer.name)+"</b> • "+esc(customer.garage)+"<br>📱 "+esc(customer.mobile)+(customer.code?" • કોડ (Code): <b>"+esc(customer.code)+"</b>":"")+"<br>"+esc(customer.address)}
+    saved.innerHTML="👤 <b>"+esc(customer.name)+"</b> • "+esc(customer.garage)+"<br>📱 "+esc(customer.mobile)+(customer.code?" • કોડ (Code): <b>"+esc(customer.code)+"</b>":"")+"<br><span class=\"addrwrap\">"+esc(customer.address)+"</span>"}
   else{saved.style.display="none";form.style.display="block"}}
 function validCust(c){return !!(c&&c.name&&c.garage&&/^[6-9]\d{9}$/.test(c.mobile||"")&&c.address)}
 function saveCustomer(c,signInEvent){if(!c.code&&codes[c.mobile])c.code=codes[c.mobile];if(!c.code&&customer&&String(customer.mobile)===String(c.mobile)&&customer.code)c.code=customer.code;customer=c;persistCustomer(c);try{localStorage.removeItem("rkm_details_dismissed")}catch(e){}resetApprovalFor(c.mobile);syncCustomer(c,signInEvent);return c}
@@ -1239,7 +1247,7 @@ function renderProfile(){var body=document.getElementById("profileBody");if(!bod
   '<div class="profileline">Garage Name: <b>'+esc(customer.garage||"")+'</b></div>'+
   '<div class="profileline">Number: <b>'+esc(customer.mobile||"")+'</b></div>'+
   '<div class="profileline">ગ્રાહક કોડ (Customer Code): <b>'+esc(customer.code||"—")+'</b></div>'+
-  '<div class="profileline">Address: <b>'+esc(customer.address||"")+'</b></div>'+
+  '<div class="profileline">Address: <b class="addrwrap">'+esc(customer.address||"")+'</b></div>'+
   '<div class="profilestatus'+(st.key==="blocked"?" blocked":"")+'">'+st.label+'</div>'+
   (st.key==="pending"?'<a class="btn green" href="'+tellShopLink(customer)+'" target="_blank" rel="noopener">📲 દુકાનને જણાવો (Tell Shop on WhatsApp)</a>':"")+
   '<button class="btn white" onclick="editProfile()">✏️ વિગત બદલો (Edit Details)</button>'+
@@ -1840,6 +1848,7 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
       (c.code?" (Code "+esc(c.code)+")":"")+"</div>":"")+
     ((c.name||c.mobile)?'<div class="bill-customer">'+esc(c.name||"")+
       (c.name&&c.mobile?" • ":"")+(c.mobile?"📱 "+esc(c.mobile):"")+"</div>":"")+
+    (c.address?'<div class="bill-customer addrwrap">📍 '+esc(c.address)+"</div>":"")+
     (no?'<div class="bill-no">'+billNoLabel(no)+"</div>":"")+
     '<div class="bill-status">'+statusIcon+" "+esc(STATUS_GU[o.status]||o.status)+"</div>"+
     '<div class="bill-steps">'+statusProgress(o.status)+"</div>"+
@@ -1864,7 +1873,7 @@ function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf
   'ગ્રાહક (Customer): <b>'+esc(c.name||"—")+"</b> • કોડ (Code): "+esc(c.code||"—")+"<br>"+
   'ગેરેજ (Garage): '+esc(c.garage||"—")+"<br>"+
   'મોબાઈલ (Mobile): '+esc(c.mobile||"—")+"<br>"+
-  'સરનામું (Address): '+esc(c.address||"—")+"</div>"+
+  'સરનામું (Address): <span class="addrwrap">'+esc(c.address||"—")+"</span></div>"+
   '<table class="pr-table"><tr><th>વસ્તુ (Item)</th><th class="pr-num">જથ્થો (Qty)</th><th class="pr-num">રકમ (Amount)</th></tr>'+rows+"</table>"+
   '<div class="pr-totals">'+
   (o.subtotal!=null?'પેટા કુલ (Subtotal): '+money(Number(o.subtotal)||0)+"<br>":"")+
@@ -2140,7 +2149,7 @@ function showCustomer(mobile,mode){var list=knownCustomers(),c=null,i;
     '<div class="line"><span>Garage Name:</span><b>'+esc(c.garage||"—")+"</b></div>"+
     '<div class="line"><span>Number:</span><b>'+esc(c.mobile)+"</b></div>"+
     (custRequestLabel(c)?'<div class="line"><span>🕐 વિનંતી (Request)</span><b>'+esc(custRequestLabel(c))+"</b></div>":"")+
-    '<div class="line"><span>સરનામું (Address)</span><b>'+esc(c.address||"—")+"</b></div>"+
+    '<div class="line addrline"><span>સરનામું (Address)</span><b class="addrwrap">'+esc(c.address||"—")+"</b></div>"+
     '<div class="line"><span>સ્થિતિ (Status)</span><b>'+(c.removed?"🗑 રિમૂવ (Removed)":c.blocked?"⛔ બ્લોક (Blocked)":"✅ ચાલુ (Active)")+"</b></div>"+
     '<div class="line"><span>કન્ફર્મ (Confirmation)</span><b>'+(c.removed?"🗑 Removed — કોડ સાચવેલો છે (Code Reserved)":c.approved===true?"✅ Confirmed":"⏳ કન્ફર્મ બાકી (Pending)")+"</b></div>"+
     '<div class="line total"><span>કુલ ઓર્ડર (Total Orders): '+mine.length+
@@ -2935,7 +2944,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=96;
+  var APP_VERSION=97;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
