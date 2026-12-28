@@ -42,7 +42,7 @@ header p{font-size:13px;opacity:.95}
 .cat,.chip{white-space:nowrap;border:1.5px solid var(--darkred);background:#fff;color:#111;border-radius:16px;padding:5px 10px;font-weight:800;font-family:inherit;font-size:12px}
 .cat.on,.chip.on{background:var(--red);color:#111}
 .chip{border-color:#bbb;color:#333}.chip.on{background:var(--red);border-color:var(--darkred);color:#111}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .prodhead{font-size:20px;margin:12px 0 2px}
 .prodhint{font-size:13px;color:var(--grey);margin-bottom:4px}
 .catgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px}
@@ -55,20 +55,21 @@ header p{font-size:13px;opacity:.95}
 .backbtn{display:block;width:100%;background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:13px;padding:15px;font-size:17px;font-weight:800;font-family:inherit;margin:8px 0 2px;cursor:pointer;scroll-margin-top:88px}
 #viewTabs{scroll-margin-top:88px}
 @media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr)}.banner{min-width:32%}}
-.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.06);display:flex;flex-direction:column}
-.card img{width:100%;height:110px;object-fit:cover;background:#f4f4f4}
-.card .in{padding:8px;display:flex;flex-direction:column;gap:3px;flex:1}
-.card .pname{font-size:13px}
-.card .meta{font-size:13px}
-.card .price{font-size:18px}
-.card .price small{font-size:11px}
-.card .callrate{font-size:13px}
-.card .minq{font-size:11px}
-.card .var{padding:4px 8px;font-size:12px}
-.card .add{padding:8px;font-size:13px;border-radius:10px}
-.card .qtyrow{border-radius:10px}
-.card .qtyrow button{width:34px;height:34px;font-size:19px}
-.card .qtyrow b{font-size:15px}
+.card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.06);display:flex;flex-direction:column}
+.card img{width:76px;height:76px;aspect-ratio:1/1;object-fit:cover;background:#f4f4f4;margin:6px auto 0;border-radius:10px;display:block}
+.card .noimg{width:76px;height:76px;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:34px;background:#f4f4f4;margin:6px auto 0;border-radius:10px}
+.card .in{padding:5px 7px 7px;display:flex;flex-direction:column;gap:2px;flex:1}
+.card .pname{font-size:11px;line-height:1.25}
+.card .meta{font-size:11px;line-height:1.25}
+.card .price{font-size:14px;line-height:1.25}
+.card .price small{font-size:9px}
+.card .callrate{font-size:11px}
+.card .minq{font-size:9px}
+.card .var{padding:2px 6px;font-size:10px}
+.card .add{padding:5px;font-size:11px;border-radius:8px}
+.card .qtyrow{border-radius:8px}
+.card .qtyrow button{width:26px;height:26px;font-size:16px}
+.card .qtyrow b{font-size:12px}
 .pname{font-weight:800;font-size:15px;line-height:1.3}
 .meta{font-size:15px;font-weight:500;color:var(--grey);line-height:1.35}
 .price{font-size:22px;font-weight:800;color:#000}
@@ -948,7 +949,7 @@ function render(){renderCats();renderCatGrid();
       :oos?'<div class="oos">સ્ટોક નથી (Out of Stock)</div><button class="add" disabled>Out of Stock</button>'
       :qty>0?'<div class="qtyrow"><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',-1)\">−</button><b>"+qty+' nos</b><button onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+</button></div>"
       :'<button class="add" onclick="changeQty(\''+p.id+"','"+esc(v.label)+"',1)\">+ ઉમેરો (Add "+minOf(p)+")</button>";
-    var pimg=(v&&v.img)||p.img;var img=pimg?'<img src="'+esc(pimg)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div style="height:150px;display:flex;align-items:center;justify-content:center;font-size:52px;background:#f4f4f4">📦</div>';
+    var pimg=(v&&v.img)||p.img;var img=pimg?'<img src="'+esc(pimg)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="noimg">📦</div>';
     var cl=cardLines(p);
     return '<div class="card" onclick="openProduct(\''+p.id+'\',event)">'+img+'<div class="in"><div class="pname">'+esc(cl.bold)+"</div>"+
       (cl.meta?'<div class="meta">'+esc(cl.meta)+"</div>":"")+(p.note?'<div class="meta"><b>'+esc(p.note)+"</b></div>":"")+varHtml+
@@ -2662,7 +2663,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=89;
+  var APP_VERSION=90;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
