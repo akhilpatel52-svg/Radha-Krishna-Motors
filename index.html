@@ -2369,6 +2369,29 @@ if(adminViaLink)adminRevealed=true;
 updateAdminVisibility();updateLoginButton();
 if(customer&&customer.mobile)persistCustomer(customer);
 refreshOrders();renderBanners();setBlockedUI(customerBlocked);updateApprovalUI();render();renderCart();renderMyOrders();
+/* Owner 2026-12-28: horizontal scroll wali cheezein (banner, category, chips) har 2 second me
+   apne aap scroll hoti rahe. User haath se scroll kare to 4 second ruk jaye, phir auto chale. */
+function autoScrollStep(el){
+  if(!el||document.hidden)return;
+  if(el.clientWidth===0||el.scrollWidth<=el.clientWidth+4)return;
+  if(el._autoPauseUntil&&Date.now()<el._autoPauseUntil)return;
+  var max=el.scrollWidth-el.clientWidth;
+  if(el.scrollLeft>=max-4){el.scrollTo({left:0,behavior:"smooth"});return}
+  var step;
+  if(el.id==="banners"&&el.children.length){step=el.children[0].offsetWidth+10}
+  else step=Math.max(140,Math.round(el.clientWidth*0.7));
+  el.scrollTo({left:Math.min(max,el.scrollLeft+step),behavior:"smooth"})}
+function startAutoScroll(){
+  ["banners","cats","chips"].forEach(function(id){
+    var el=document.getElementById(id);if(!el||el._autoScrollOn)return;el._autoScrollOn=true;
+    var pause=function(){el._autoPauseUntil=Date.now()+4000};
+    el.addEventListener("touchstart",pause,{passive:true});
+    el.addEventListener("touchmove",pause,{passive:true});
+    el.addEventListener("touchend",pause,{passive:true});
+    el.addEventListener("pointerdown",pause);
+    el.addEventListener("wheel",pause,{passive:true});
+    setInterval(function(){autoScrollStep(el)},2000)})}
+startAutoScroll();
 initFirebase();
 if(adminViaLink)openAdmin();
 else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))openDetailsForm();
