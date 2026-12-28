@@ -1717,7 +1717,7 @@ function showAdminSection(name){adminSection=name;
     document.getElementById("sec-"+s).className="adminsec"+(s===name?" on":"");
     document.getElementById("admBtn-"+s).className=s===name?"on":""});
   if(adminOK){startAdminListeners();renderAdmin()}
-  if(name==="customers")renderCustomers();
+  if(name==="customers"){renderCustomers();fetchAdminCustomers()}
   if(name==="qty")renderQtyReport()}
 function removeOrder(id,btn){
   if(!removeArm[id]){removeArm[id]=true;
@@ -1737,7 +1737,7 @@ function removeOrder(id,btn){
    show no line - never backfill a wrong time. Always shown in IST. */
 function custCreatedDate(c){if(!c||c.createdAt==null)return null;var v=c.createdAt,d=null;
   try{if(v&&typeof v.toDate==="function")d=v.toDate();
-    else if(v&&typeof v==="object"&&v.seconds!=null)d=new Date(v.seconds*1000);
+    else if(v&&typeof v==="object"&&(v.seconds!=null||v._seconds!=null))d=new Date((v.seconds!=null?v.seconds:v._seconds)*1000);
     else d=new Date(v)}catch(e){return null}
   return d&&!isNaN(d.getTime())?d:null}
 function custRequestLabel(c){var d=custCreatedDate(c);if(!d)return "";
@@ -1745,6 +1745,12 @@ function custRequestLabel(c){var d=custCreatedDate(c);if(!d)return "";
     ", "+d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).replace(/\b(am|pm)\b/i,function(m){return m.toUpperCase()})
   }catch(e){return d.toLocaleDateString("en-IN")+", "+
     d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true}).replace(/\b(am|pm)\b/i,function(m){return m.toUpperCase()})}}
+/* Local copy of this phone's request time, so Admin on the same phone
+   shows the timing even before/if the customers listener delivers. */
+function saveCustCreated(mobile,val){var d=custCreatedDate({createdAt:val});if(!mobile||!d)return;
+  save("rkm_cust_created",{mobile:String(mobile),iso:d.toISOString()})}
+function localCustCreated(mobile){var a=load("rkm_cust_created",null);
+  return a&&String(a.mobile)===String(mobile)&&a.iso?a.iso:null}
 function knownCustomers(){var map={};
   orders.forEach(function(o){if(o.customer&&o.customer.mobile){var m=String(o.customer.mobile);
     var prev=map[m]||{};
@@ -1753,14 +1759,14 @@ function knownCustomers(){var map={};
   remoteCustomers.forEach(function(c){if(!c||!c.mobile)return;var m=String(c.mobile),prev=map[m]||{};
     var local=(customer&&String(customer.mobile)===m)?customer:{};
     map[m]={mobile:m,code:c.code||prev.code||local.code||codes[m]||"",name:c.name||prev.name||local.name||"",
-      garage:c.garage||prev.garage||local.garage||"",address:c.address||prev.address||local.address||"",blocked:!!c.blocked,approved:c.approved===true&&!c.removed,removed:!!c.removed,createdAt:c.createdAt||prev.createdAt||null}});
+      garage:c.garage||prev.garage||local.garage||"",address:c.address||prev.address||local.address||"",blocked:!!c.blocked,approved:c.approved===true&&!c.removed,removed:!!c.removed,createdAt:c.createdAt||prev.createdAt||localCustCreated(m)||null}});
   /* This phone's own saved customer must show in Admin even if the
      customers listener has not delivered yet (2026-12-28 bug). */
   if(customer&&customer.mobile&&!map[String(customer.mobile)]){
     var lm=String(customer.mobile);
     map[lm]={mobile:lm,code:customer.code||codes[lm]||"",name:customer.name||"",
       garage:customer.garage||"",address:customer.address||"",
-      blocked:!!customerBlocked,approved:customerApproved===true,removed:false,createdAt:null}}
+      blocked:!!customerBlocked,approved:customerApproved===true,removed:false,createdAt:localCustCreated(lm)}}
   return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){
     var pa=a.removed?2:(a.approved===true?1:0),pb=b.removed?2:(b.approved===true?1:0);
     if(pa!==pb)return pa-pb;
@@ -2154,14 +2160,24 @@ function startAdminListeners(){if(!fbDb||!adminOK)return;
   if(!unsubAdminCust)unsubAdminCust=fbDb.collection("customers").onSnapshot(function(snap){
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
-  },function(){unsubAdminCust=null})}
+  },function(){unsubAdminCust=null;fetchAdminCustomers()})}
+/* Direct fetch fallback: if the live listener is stuck/empty, Admin
+   Customers still gets every customer with request time. */
+var custFetchBusy=false;
+function fetchAdminCustomers(){if(!fbDb||!adminOK||custFetchBusy)return;
+  custFetchBusy=true;
+  fbDb.collection("customers").get().then(function(snap){
+    custFetchBusy=false;
+    remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
+    if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
+  }).catch(function(){custFetchBusy=false})}
 function confirmCustomer(mobile){doConfirmCustomer(mobile)} /* Owner 2026-12-27: no PIN on customer confirm; PIN stays for batch saves, block/remove etc. */
 function doConfirmCustomer(mobile){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
   remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:!!c.blocked,approved:true,removed:false,createdAt:c.createdAt||null});
+    address:c.address||"",blocked:!!c.blocked,approved:true,removed:false,createdAt:c.createdAt||(remoteCustomers.filter(function(x){return String(x.mobile)===String(mobile)})[0]||{}).createdAt||localCustCreated(mobile)||null});
   if(fbDb){var upd=custDetailFields(c);if(c.code)upd.code=c.code;upd.mobile=String(mobile);upd.approved=true;
     upd.removed=false;upd.updatedAt=new Date().toISOString();
     fbDb.collection("customers").doc(String(mobile)).set(upd,{merge:true}).catch(function(){})}
@@ -2172,7 +2188,7 @@ function doToggleBlock(mobile){var list=knownCustomers(),c=null,i;
   if(!c)return;var nb=!c.blocked;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
   remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:nb,approved:c.approved===true,removed:!!c.removed,createdAt:c.createdAt||null});
+    address:c.address||"",blocked:nb,approved:c.approved===true,removed:!!c.removed,createdAt:c.createdAt||(remoteCustomers.filter(function(x){return String(x.mobile)===String(mobile)})[0]||{}).createdAt||localCustCreated(mobile)||null});
   if(fbDb){var upd=custDetailFields(c);if(c.code)upd.code=c.code;upd.mobile=String(mobile);upd.blocked=nb;
     fbDb.collection("customers").doc(String(mobile)).set(upd,{merge:true}).catch(function(){})}
   renderCustomers();showCustomer(mobile)}
@@ -2193,7 +2209,7 @@ function doRemoveCustomer(mobile){
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==mobile});
   remoteCustomers.push({mobile:mobile,code:c.code||"",name:c.name||"",garage:c.garage||"",
-    address:c.address||"",blocked:!!c.blocked,approved:false,removed:true,createdAt:c.createdAt||null});
+    address:c.address||"",blocked:!!c.blocked,approved:false,removed:true,createdAt:c.createdAt||(remoteCustomers.filter(function(x){return String(x.mobile)===String(mobile)})[0]||{}).createdAt||localCustCreated(mobile)||null});
   if(fbDb){var upd=custDetailFields(c);if(c.code)upd.code=c.code;upd.mobile=mobile;upd.removed=true;
     upd.approved=false;upd.updatedAt=new Date().toISOString();
     fbDb.collection("customers").doc(mobile).set(upd,{merge:true}).catch(function(){})}
@@ -2224,15 +2240,26 @@ function ensureCustomerDocWithCode(c){
       counterRef=fbDb.collection("counters").doc("customerCode");
   return fbDb.runTransaction(function(tx){return tx.get(ref).then(function(doc){
     var d=doc.exists?(doc.data()||{}):null;
-    if(d&&d.code)return{exists:true,data:d};
+    if(d&&d.code){if(d.createdAt)return{exists:true,data:d};
+      /* Doc exists but request time was never saved: stamp it now
+         (this repair/re-register moment) so Admin shows a timing. */
+      var stampVal;try{stampVal=firebase.firestore.FieldValue.serverTimestamp()}
+      catch(e){stampVal=new Date().toISOString()}
+      tx.set(ref,{createdAt:stampVal,updatedAt:new Date().toISOString()},{merge:true});
+      var nd2={};Object.keys(d).forEach(function(k){nd2[k]=d[k]});
+      nd2.createdAt=new Date().toISOString();
+      return{exists:true,data:nd2}}
     return tx.get(counterRef).then(function(snap){
       var n=((snap.exists&&snap.data().value)||0)+1,code=fmtCode(n);
       tx.set(counterRef,{value:n},{merge:true});
       if(d){var upd=custDetailFields(c);upd.mobile=mobile;upd.code=code;
+        if(!d.createdAt){try{upd.createdAt=firebase.firestore.FieldValue.serverTimestamp()}
+          catch(e){upd.createdAt=new Date().toISOString()}}
         upd.updatedAt=new Date().toISOString();
         tx.set(ref,upd,{merge:true});
         var nd={};Object.keys(d).forEach(function(k){nd[k]=d[k]});
         Object.keys(upd).forEach(function(k){nd[k]=upd[k]});
+        if(!custCreatedDate(nd))nd.createdAt=new Date().toISOString();
         return{exists:true,data:nd}}
       var createdAtVal;try{createdAtVal=firebase.firestore.FieldValue.serverTimestamp()}
       catch(e){createdAtVal=new Date().toISOString()}
@@ -2240,7 +2267,9 @@ function ensureCustomerDocWithCode(c){
       fresh.blocked=false;fresh.approved=false;fresh.removed=false;
       fresh.createdAt=createdAtVal;fresh.updatedAt=new Date().toISOString();
       tx.set(ref,fresh);
-      return{created:true,data:fresh}})})})}
+      var rd={};Object.keys(fresh).forEach(function(k){rd[k]=fresh[k]});
+      rd.createdAt=new Date().toISOString();
+      return{created:true,data:rd}})})})}
 /* Only non-empty detail fields, so a blank form/old record can never wipe
    a name/garage/address already saved in the database. */
 function custDetailFields(c){var out={};if(!c)return out;
@@ -2255,7 +2284,7 @@ function ensureCustomerDocAsAdmin(c){if(!fbDb||!c||!c.mobile)return;
   var mobile=String(c.mobile);
   ensureCustomerDocWithCode(c).then(function(res){
     var d=(res&&res.data)||{};
-    applyCustomerCode(mobile,d.code);
+    applyCustomerCode(mobile,d.code);saveCustCreated(mobile,d.createdAt);
     if(d.code)bumpCounterToCode(d.code);
     if(customer&&String(customer.mobile)===mobile){
       setBlockedUI(!!d.blocked);
@@ -2274,7 +2303,7 @@ function ensureCustomerDoc(c){if(!fbDb||!c||!c.mobile)return;
   ensureCustomerDocWithCode(c).then(function(res){
     delete customerRepairing[mobile];
     var d=(res&&res.data)||{};
-    applyCustomerCode(mobile,d.code);
+    applyCustomerCode(mobile,d.code);saveCustCreated(mobile,d.createdAt);
     if(d.code)bumpCounterToCode(d.code);
     setBlockedUI(!!d.blocked);
     setCustomerApproval(mobile,d.approved===true&&!d.removed);
@@ -2290,7 +2319,7 @@ function afterCustomerAuth(c){var mobile=String(c.mobile);
   unsubCustDoc=ref.onSnapshot(function(doc){
     if(!doc.exists){setBlockedUI(false);setCustomerApproval(mobile,false);
       ensureCustomerDoc(c);return}
-    var d=doc.data()||{};applyCustomerCode(mobile,d.code);setBlockedUI(!!d.blocked);
+    var d=doc.data()||{};applyCustomerCode(mobile,d.code);saveCustCreated(mobile,d.createdAt);setBlockedUI(!!d.blocked);
     setCustomerApproval(mobile,d.approved===true&&!d.removed);
   },function(){markFbUnavailable()});
   ensureCustomerDoc(c)}
@@ -2485,7 +2514,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=81;
+  var APP_VERSION=82;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
