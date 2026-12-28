@@ -277,8 +277,19 @@ body>*:not(#printArea){display:none!important}
 header{padding-left:72px}
 #printSheet .ps-bar{padding-left:58px}
 @media print{#globalBackBtn{display:none!important}}
-/* Admin full-screen panel (2026-12-27): poora panel khulta hai, drawer nahi */
-#adminPanel.open{position:fixed;inset:0;z-index:9000;background:#fff;overflow-y:auto;-webkit-overflow-scrolling:touch;border:0;border-radius:0;margin:0;padding:calc(14px + env(safe-area-inset-top)) 12px calc(30px + env(safe-area-inset-bottom)) 12px}
+/* Admin full page (2026-12-28 fix): fixed scroll-box iPhone in-app
+   browser me atak jata tha — stats ke niche bada khali safed hissa,
+   orders list dikhti hi nahi thi. Ab Admin normal page flow me hai,
+   poora page scroll hota hai, header chhupa rehta hai. */
+#adminPanel.open{display:block;background:#fff;border:0;border-radius:0;margin:0;padding:calc(10px + env(safe-area-inset-top)) 2px calc(30px + env(safe-area-inset-bottom)) 2px}
+body.admin-open header{display:none}
+body.admin-open{padding-bottom:0}
+.paycheck{display:inline-block;background:#fff3cd;border:1.5px solid #e6a817;border-radius:999px;padding:4px 11px;font-size:13.5px;font-weight:800;margin-top:7px;color:#5c4300}
+.payok{display:inline-block;background:#e8f7e9;border:1.5px solid #57b368;border-radius:999px;padding:4px 11px;font-size:13.5px;font-weight:800;margin-top:7px;color:#1b5e20}
+.paybanner{border-radius:12px;text-align:center;font-weight:800;padding:11px;margin-top:10px;line-height:1.55}
+.paybanner.check{background:#fff3cd;border:2px solid #e6a817;color:#5c4300}
+.paybanner.ok{background:#e8f7e9;border:2px solid #57b368;color:#1b5e20}
+#adminPanel .payconfirmbtn{font-size:16px;padding:15px}
 .qtyrow2{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;margin:8px 0;background:#fff}
 .qtyrow2 b{font-size:16px}.qtyrow2 .q{font-size:18px;font-weight:800;white-space:nowrap}
 .qtyprod{display:block;width:100%;text-align:left;background:#fff;color:#111;border:1.5px solid var(--darkred);border-radius:12px;padding:11px 12px;margin:8px 0;font-weight:700;font-family:inherit;font-size:14px;line-height:1.5}
@@ -480,10 +491,10 @@ header{padding-left:72px}
           <button type="button" class="rangebtn" id="statusBtn-Delivered" onclick="setStatusTab('Delivered')">✔️ મળી ગયો<br>(Delivered) <b id="cnt-Delivered">0</b></button>
         </div>
         <div class="hint" id="rangeInfo"></div>
+        <div id="adminOrders"></div>
         <button type="button" class="btn" id="printTodayBtn" onclick="printOrders('today')">🖨️ આજના ઓર્ડર પ્રિન્ટ કરો (Print Today's Orders)</button>
         <button type="button" class="btn" id="printListedBtn" onclick="printOrders('listed')">🖨️ પસંદ કરેલા ઓર્ડર પ્રિન્ટ (Print Listed Orders)</button>
         <div class="hint">નોંધ: બધા ગ્રાહકોના ઓર્ડર અહીં એક જ જગ્યાએ આવશે અને પ્રિન્ટ પણ અહીંથી જ થશે. (All customer orders land here in one inbox and print from here.)</div>
-        <div id="adminOrders"></div>
       </div>
 
       <div class="adminsec" id="sec-customers">
@@ -1037,6 +1048,27 @@ function renderUpiBox(grand){var ar=document.getElementById("upiArrow");if(ar)ar
     'પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો. (Send payment screenshot on WhatsApp.)</div>'}
 /* Owner 2026-12-28: sirf UPI Prepaid payment. Purane order ka payment bhi UPI Prepaid dikhe. */
 function payLabel(p){return "UPI Prepaid"}
+/* Payment confirm (owner 2026-12-28): customer Payment Done dabaye to
+   bhi order prepaid pakka nahi — customer ne bola hai, shop UPI check
+   karke Admin me confirm kare tabhi payment mila mana jayega. Purane
+   order (field nahi) bhi check wale hi mane jayenge. */
+function payConfirmed(o){return !!(o&&o.paymentStatus==="confirmed")}
+function payCheckAmt(o){var a=Number(o&&o.paymentClaimed)||0;return a>0?a:(Number(o&&o.total)||0)}
+function payPillHtml(o){return payConfirmed(o)
+  ?'<span class="payok">✅ Payment Mila Confirm</span>'
+  :'<span class="paycheck">⏳ Payment Check Karo — '+money(payCheckAmt(o))+'</span>'}
+function payBannerHtml(o,admin){if(payConfirmed(o))
+  return '<div class="paybanner ok">✅ પેમેન્ટ મળી ગયું — દુકાને કન્ફર્મ કર્યું (Payment received — confirmed by shop)</div>';
+  return '<div class="paybanner check">⏳ Payment customer ne bola hai ('+money(payCheckAmt(o))+') — shop UPI check karke confirm karega.'+
+    (admin?'<br>UPI me paisa dikhe to niche wala button dabao.':'<br>પેમેન્ટનો સ્ક્રીનશોટ WhatsApp પર મોકલજો. (Send payment screenshot on WhatsApp.)')+'</div>'}
+function confirmPayment(id,confirmed){var val=confirmed?"confirmed":"check";
+  [orders,localOrders,remoteMine,remoteAll||[]].forEach(function(list){
+    list.forEach(function(o){if(o.id===id)o.paymentStatus=val})});
+  save("rkm_orders",localOrders);refreshOrders();
+  if(fbDb)fbDb.collection("orders").doc(id).update({paymentStatus:val}).catch(function(){
+    for(var j=0;j<orders.length;j++)if(orders[j].id===id)writeOrderRemote(orders[j])});
+  renderAdmin();renderMyOrders();renderCart();
+  if(currentCustMobile)showCustomer(currentCustMobile)}
 var emptyCartArm=false;
 function renderEmptyCartBtn(es){var box=document.getElementById("emptyCartBox");if(!box)return;
   if(!es.length){emptyCartArm=false;box.innerHTML="";return}
@@ -1451,7 +1483,7 @@ function openPaymentPage(prep){pendingPay=prep;
       '<div>UPI ID</div><div class="payupi">'+OWNER_UPI+"</div>"+
       '<button type="button" class="btn white" onclick="copyUpi(this)">📋 UPI ID કૉપી કરો (Copy UPI ID)</button>'+
       payBtn+
-      '<div class="hint">QR સ્કેન કરો અથવા UPI ID પર પેમેન્ટ કરો. પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો.<br>(Scan the QR or pay on the UPI ID. Send the payment screenshot on WhatsApp.)</div>':"")+
+      '<div class="hint">QR સ્કેન કરો અથવા UPI ID પર પેમેન્ટ કરો. પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો — દુકાન પેમેન્ટ ચેક કરીને કન્ફર્મ કરશે.<br>(Scan the QR or pay on the UPI ID. Send the payment screenshot on WhatsApp — the shop will check and confirm the payment.)</div>':"")+
     '<button type="button" class="btn green" id="payDoneBtn" onclick="confirmPaymentAndOrder()">'+
       (amt>0?"✅ પેમેન્ટ થઈ ગયું, ઓર્ડર મોકલો (Payment Done, Send Order)":
              "✅ ઓર્ડર મોકલો (Send Order)")+"</button>"+
@@ -1473,7 +1505,7 @@ function placeOrder(addToPrev,link){if(placingOrder)return false;
 function doPlaceOrder(prep){
   var c=prep.c,snap=prep.snap,pay=prep.pay,now=new Date(),order,note="";
   var payNote=prep.amountDue>0?
-    "💳 UPI Payment: "+money(prep.amountDue)+" moklya chhe (customer) — screenshot mokalsho":
+    "⏳ UPI Payment: "+money(prep.amountDue)+" customer ne bola hai — shop check karke confirm karega. Screenshot bhejo.":
     "💳 Vadhaaranu payment nathi (no extra payment)";
   if(prep.targetId){order=findOrderById(prep.targetId);
     if(!order||!canAddToOrder(order)){
@@ -1481,12 +1513,14 @@ function doPlaceOrder(prep){
       if(addTargetId===prep.targetId)cancelAddItems();renderMyOrders();return}
     order.items=(order.items||[]).concat(snap);order.subtotal=prep.newSub;
     order.delivery=prep.newDel;order.total=prep.newGrand;order.payment=pay;
+    if(prep.amountDue>0){order.paymentStatus="check";order.paymentClaimed=prep.amountDue}
     note="➕ Added items to "+addTargetLabel(order)+" (updated total "+money(order.total)+")\n"+payNote;
     setAddTarget("");renderAddModeBox();
     finishPlaceOrder(order,c,order.items,prep.newSub,prep.newDel,prep.newGrand,pay,note,null,false);
     return}
   order={id:"RKM-"+now.getTime().toString().slice(-6),date:now.toISOString(),customer:c,items:snap,
-    subtotal:prep.sub,delivery:prep.del,total:prep.grand,payment:pay,status:"Order Mila",location:locLink};
+    subtotal:prep.sub,delivery:prep.del,total:prep.grand,payment:pay,status:"Order Mila",location:locLink,
+    paymentStatus:"check",paymentClaimed:prep.amountDue};
   note=payNote;
   if(!fbDb){order.todayNo=fallbackTodayNo(order.date);
     finishPlaceOrder(order,c,snap,prep.sub,prep.del,prep.grand,pay,note,null,false);return}
@@ -1606,7 +1640,7 @@ function adminOrderHtml(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf(
     '<span class="ordsum-meta" style="display:block">'+d.toLocaleDateString("en-IN")+" • "+
       d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+" • "+itemCount+" item"+(itemCount===1?"":"s")+
       (o.payment?" • "+esc(payLabel(o.payment)):"")+'</span>'+
-    '<span class="ordsum-status">'+icon+" "+esc(STATUS_GU[o.status]||o.status)+'</span>'+
+    '<span class="ordsum-status">'+icon+" "+esc(STATUS_GU[o.status]||o.status)+'</span> '+payPillHtml(o)+
     '<span class="ordsum-arrow">'+(open?"▲ બંધ કરો (Close)":"▼ વિગત જુઓ (View Detail)")+'</span></button>';
   return sum+(open?'<div class="orddetail">'+orderHtml(o,true)+"</div>":"")}
 function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
@@ -1621,7 +1655,11 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
     :'<div class="bill-line"><span>Subtotal</span><span>'+money(subtotal)+"</span></div>"+
      '<div class="bill-line"><span>ડિલિવરી (Delivery)</span><span>'+(Number(o.delivery)===0?"FREE":money(o.delivery))+"</span></div>"+
      '<div class="bill-total"><span>કુલ (Total) • '+esc(payLabel(o.payment))+"</span><span>"+money(o.total)+"</span></div>";
-  var adminControls=admin?'<div class="bill-admin"><label>સ્ટેટસ બદલો (Change Status)</label><div class="stbtns">'+
+  var adminControls=admin?'<div class="bill-admin">'+
+    (payConfirmed(o)
+      ?'<button class="btn white" onclick="confirmPayment(\''+o.id+'\',false)">↩️ Payment Confirm Hatao (Undo)</button>'
+      :'<button class="btn green payconfirmbtn" onclick="confirmPayment(\''+o.id+'\',true)">💰 Payment Mila Confirm Karo — '+money(payCheckAmt(o))+'</button>')+
+    '<label>સ્ટેટસ બદલો (Change Status)</label><div class="stbtns">'+
     [["Confirm","કન્ફર્મ (Confirm)"],["Packed","પેક (Packed)"],["Out for delivery","ડિલિવરી પર (Out)"],["Delivered","મળી ગયો (Delivered)"]].map(function(st){
       return '<button class="stbtn'+(st[0]===o.status?" on":"")+'" onclick="setStatus(\''+o.id+'\',\''+st[0]+'\')">'+
         (st[0]===o.status?"✓ ":"")+st[1]+"</button>"}).join("")+"</div>"+
@@ -1645,6 +1683,7 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
     '<div class="bill-status">'+statusIcon+" "+esc(STATUS_GU[o.status]||o.status)+"</div>"+
     '<div class="bill-steps">'+statusProgress(o.status)+"</div>"+
     '<div class="bill-items">'+items+"</div>"+totals+
+    (hideAmounts?"":payBannerHtml(o,admin))+
     billNoteHtml(o)+
     (qtyChanges(o).length?'<div class="bill-note">✏️ જથ્થો દુકાને બદલ્યો છે — ઉપર નવું બિલ જુઓ (Quantity updated by shop — see updated bill above)</div>':"")+
     (admin?adminControls:
@@ -1670,7 +1709,8 @@ function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf
   (o.subtotal!=null?'પેટા કુલ (Subtotal): '+money(Number(o.subtotal)||0)+"<br>":"")+
   'ડિલિવરી (Delivery): '+(Number(o.delivery)===0?"FREE":money(Number(o.delivery)||0))+"<br>"+
   '<div class="pr-grand">કુલ (Grand Total): '+money(Number(o.total)||0)+"</div>"+
-  'પેમેન્ટ (Payment): '+esc(payLabel(o.payment))+"<br>"+
+  'પેમેન્ટ (Payment): '+esc(payLabel(o.payment))+" — "+
+  (payConfirmed(o)?"✅ Payment Mila Confirm":"⏳ Payment Check Karo ("+money(payCheckAmt(o))+")")+"<br>"+
   'સ્ટેટસ (Status): '+esc(STATUS_GU[o.status]||o.status||"—")+"</div>"+
   (shopNoteOf(o)?'<div class="pr-note">📝 દુકાનની નોંધ (Shop Note):<br>'+esc(shopNoteOf(o))+'</div>':"")+"</div>"}
 function buildPrintHtml(label,list){var total=list.reduce(function(s,o){return s+(Number(o.total)||0)},0);
@@ -1725,7 +1765,9 @@ function openAdmin(){var el=document.getElementById("adminPanel");
   installBarPrevDisplay=document.getElementById("installBar").style.display;
   ["installBar","deliveryLine","blockedBox","approvalBox","banners","notice","mainTabs","shopView","ordersView","cartPanel","cartBar","pageFooter"].forEach(function(id){
     document.getElementById(id).style.display="none"});
-  el.classList.add("open");el.scrollTop=0;if(document.body)document.body.style.overflow="hidden";
+  el.classList.add("open");
+  if(document.body){document.body.classList.add("admin-open");document.body.style.overflow=""}
+  window.scrollTo(0,0);
   document.getElementById("adminEmail").value=savedAdminEmail();
   document.getElementById("adminLogin").style.display=adminOK?"none":"block";
   document.getElementById("adminBody").style.display=adminOK?"block":"none";
@@ -1802,7 +1844,7 @@ render();renderCart();renderMyOrders();renderAdmin();updateLoginButton();refresh
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
 btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
 function closeAdmin(){document.getElementById("adminPanel").classList.remove("open");
-  if(document.body)document.body.style.overflow="";
+  if(document.body){document.body.classList.remove("admin-open");document.body.style.overflow=""}
   ["banners","mainTabs","cartPanel","cartBar","pageFooter","deliveryLine"].forEach(function(id){
     document.getElementById(id).style.display=""});
   document.getElementById("installBar").style.display=installBarPrevDisplay;
@@ -2189,6 +2231,8 @@ function docToOrder(doc){var d=doc.data()||{};
   return{id:doc.id,date:date,customer:cust,items:d.items||[],subtotal:Number(d.subtotal)||0,
     delivery:Number(d.delivery)||0,total:Number(d.total)||0,payment:payLabel(d.payment),
     status:d.status||"Order Mila",location:d.location||"",shopNote:d.shopNote||"",
+    paymentStatus:d.paymentStatus==="confirmed"?"confirmed":"check",
+    paymentClaimed:Number(d.paymentClaimed)||0,
     todayNo:Number(d.todayNo)>0?Number(d.todayNo):null,todayNoPending:!!d.todayNoPending}}
 function dateStrOf(d){var m=("0"+(d.getMonth()+1)).slice(-2),day=("0"+d.getDate()).slice(-2);
   return d.getFullYear()+"-"+m+"-"+day}
@@ -2199,6 +2243,8 @@ function writeOrderRemote(order){if(!fbDb||!order)return;
     customer:{code:c.code||"",name:c.name||"",garage:c.garage||"",mobile:String(c.mobile||""),address:c.address||""},
     items:order.items,subtotal:order.subtotal,delivery:order.delivery,total:order.total,
     payment:order.payment,status:order.status,shopNote:order.shopNote||"",date:order.date,dateStr:dateStrOf(now),
+    paymentStatus:order.paymentStatus==="confirmed"?"confirmed":"check",
+    paymentClaimed:Number(order.paymentClaimed)||0,
     todayNo:Number(order.todayNo)>0?Number(order.todayNo):null,todayNoPending:!!order.todayNoPending};
   try{payload.createdAt=firebase.firestore.FieldValue.serverTimestamp()}catch(e){}
   fbDb.collection("orders").doc(order.id).set(payload,{merge:true}).catch(function(){})}
@@ -2663,7 +2709,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=91;
+  var APP_VERSION=92;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
