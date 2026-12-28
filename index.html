@@ -328,6 +328,13 @@ body.admin-open{padding-bottom:0}
 #adminPanel .qtyrow2 b{font-size:13px}#adminPanel .qtyrow2 .q{font-size:14px}
 #adminPanel .qtyprod{padding:7px 9px;margin:5px 0;font-size:12.5px}
 #adminPanel .cat,#adminPanel .chip{padding:5px 10px;font-size:12px}
+.minorder{background:#fff3cd;border:2px solid #e6a817;border-radius:12px;padding:11px 12px;margin:10px 0;font-size:15px;font-weight:800;line-height:1.55;color:#5c4300;text-align:center}
+.comingsooncard{align-items:center;justify-content:center;text-align:center;background:#8fd694;border:2px solid #5cb85c;color:#111;font-family:inherit;font-size:25px;font-weight:900;line-height:1.2;padding:24px 10px;min-height:220px}
+#comingSoonOverlay{z-index:270}
+.comingsoonbox h2{padding-right:52px}
+.comingsoonlist{list-style:none;margin-top:10px;border-top:1px dashed var(--line)}
+.comingsoonlist li{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px dashed var(--line);font-size:16px;font-weight:800;color:#111;line-height:1.35}
+.comingsoonlist .csno{flex:0 0 30px;height:30px;border-radius:50%;background:#8fd694;border:1.5px solid #57b368;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900}
 </style>
 </head>
 <body>
@@ -375,6 +382,12 @@ body.admin-open{padding-bottom:0}
   <div class="custbox paybox" role="dialog" aria-modal="true" aria-label="UPI Payment">
     <button type="button" class="custclose" aria-label="Close" onclick="closePaymentPage()">✕</button>
     <div id="payBody"></div>
+  </div>
+</div>
+<div class="custoverlay" id="comingSoonOverlay" onclick="if(event.target===this)closeComingSoon()">
+  <div class="custbox comingsoonbox" role="dialog" aria-modal="true" aria-label="Chain Kit Coming Soon">
+    <button type="button" class="custclose" aria-label="Close" onclick="closeComingSoon()">✕</button>
+    <div id="comingSoonBody"></div>
   </div>
 </div>
 <div class="wrap">
@@ -553,7 +566,7 @@ body.admin-open{padding-bottom:0}
         <h2>⚙️ સેટિંગ (Settings)</h2>
         <div class="hint" id="adminWho"></div>
         <h2 style="margin-top:16px">🔔 Notification (ફોન પર એલર્ટ)</h2>
-        <div class="hint">નવો ગ્રાહક request કે નવો order આવે તો ફોન પર notification મળશે. નીચેનું button દબાવો અને <b>Allow</b> કરો — આ ફોન Admin notification માટે register થઈ જશે. Website app home screen પર install કરેલી હોય તો સૌથી સારું કામ કરશે.<br>(Tap the button and Allow — this phone registers for Admin alerts. Works best with the app installed on the home screen.)</div>
+        <div class="hint">નવો ગ્રાહક request, confirm વગરનો ગ્રાહક sign in કરે, કે નવો order આવે તો ફોન પર notification મળશે. નીચેનું button દબાવો અને <b>Allow</b> કરો — આ ફોન Admin notification માટે register થઈ જશે. Website app home screen પર install કરેલી હોય તો સૌથી સારું કામ કરશે.<br>(New customer requests, sign-ins by unconfirmed customers, and new orders will alert this phone. Tap the button and Allow — works best with the app installed on the home screen.)</div>
         <button class="btn" onclick="enableNotifications()">🔔 Notification On Karo</button>
         <div class="hint" id="notifyStatus"></div>
         <h2 style="margin-top:16px">🔐 Change PIN (બદલાવ માટે PIN)</h2>
@@ -867,7 +880,7 @@ var FB_CONFIG={apiKey:"AIzaSyDBsxyC6om-7FPwVj1rGYK-zZuIrssMxMs",authDomain:"radh
 var ADMIN_EMAILS=["radhakrishnamotors52@gmail.com","jadugar-admin@radhakrishnamotors.in"];
 var fbAuth=null,fbDb=null,remoteMine=[],remoteAll=null,remoteCustomers=[],customerBlocked=false,
     metaExists=false,customerSyncMobile="",unsubMine=null,unsubCustDoc=null,unsubAdminOrders=null,unsubAdminCust=null,
-    customerApproved=null,approvalMobile="",fbUnavailable=false,authReady=false,pendingSyncCustomer=null,adminLoginBusy=false,custFetchRetries=0;
+    customerApproved=null,approvalMobile="",fbUnavailable=false,authReady=false,pendingSyncCustomer=null,pendingSyncSignInEvent="",adminLoginBusy=false,custFetchRetries=0;
 (function(){var a=load("rkm_approval",null);
   if(customer&&customer.mobile&&a&&String(a.mobile)===String(customer.mobile)&&typeof a.approved==="boolean"){
     customerApproved=a.approved;approvalMobile=String(customer.mobile)}
@@ -905,6 +918,27 @@ function cartEntries(){var out=[];Object.keys(cart).forEach(function(k){var part
   var v=null;p.variants.forEach(function(x){if(x.label===parts.slice(1).join("|"))v=x});if(!v)return;
   out.push({key:k,p:p,v:v,qty:cart[k],total:lineTotal(p,v,cart[k])})});return out}
 function cartSubtotal(){return cartEntries().reduce(function(s,e){return s+e.total},0)}
+/* Owner 2026-12-28: minimum order ₹2,500 (product subtotal; delivery
+   alag). Add Items ma purana bill + navo cart maleene ₹2,500 thavu joie,
+   etle mota bill ma nani vastu umeri shakay. */
+var MIN_ORDER=2500;
+function minOrderRemaining(sub){return Math.max(MIN_ORDER-(Number(sub)||0),0)}
+function minOrderBase(sub,target){return (Number(sub)||0)+(target?(Number(target.subtotal)||0):0)}
+function minOrderHtml(sub,target){var rem=minOrderRemaining(minOrderBase(sub,target));
+  if(!(Number(sub)>0)||rem<=0)return "";
+  return '<div class="minorder">⚠️ <b>ઓછામાં ઓછો ઓર્ડર '+money(MIN_ORDER)+' નો છે.</b><br>હજુ <b>'+money(rem)+'</b> ની વસ્તુ ઉમેરો, પછી ઓર્ડર થશે.<br>(Minimum order is '+money(MIN_ORDER)+'. Add '+money(rem)+' more to place the order.)</div>'}
+/* Owner 2026-12-28: Chain Kit category ma sauthi upar fakt
+   "Coming Soon" lakhelu box; click karta aa vehicle list khule. */
+var CHAIN_KIT_COMING_SOON=["Super Splendor BS6","Passion Pro BS6","CBZ Xtreme","Honda Hornet","Unicorn BS6","Honda Dream Neo","Pulsar 125 NS","Pulsar 160 NS","Pulsar 220","Pulsar 180","TVS Raider","TVS Apache 160 RTR","TVS Apache 160 4V","TVS Apache 160 4V BS6","Suzuki Gixxer","Royal Enfield 350 Classic","Royal Enfield 350 BS4 Double Disc","Royal Enfield 350 BS6/Meteor"];
+function chainKitComingSoonCard(){return '<button type="button" class="card comingsooncard" onclick="openComingSoon()">Coming Soon</button>'}
+function openComingSoon(){var body=document.getElementById("comingSoonBody");if(!body)return;
+  body.innerHTML='<h2>Chain Kit — Coming Soon</h2><ol class="comingsoonlist">'+
+    CHAIN_KIT_COMING_SOON.map(function(v,i){return '<li><span class="csno">'+(i+1)+'</span><span>'+esc(v)+'</span></li>'}).join("")+
+    '</ol><button type="button" class="btn white" onclick="closeComingSoon()">✕ બંધ કરો (Close)</button>';
+  document.getElementById("comingSoonOverlay").style.display="flex";
+  if(document.body)document.body.style.overflow="hidden";syncBackNav(false)}
+function closeComingSoon(){var o=document.getElementById("comingSoonOverlay");if(o)o.style.display="none";
+  if(document.body)document.body.style.overflow="";syncBackNav(false)}
 function itemName(p,v){return p.name+(p.vehicle?" — "+p.vehicle:"")+((p.brand&&p.name.indexOf(p.brand)<0)?" ("+p.brand+")":"")+(v.label?" ["+v.label+"]":"")}
 
 function renderBanners(){var texts=load("rkm_banners",DEFAULT_BANNERS);
@@ -953,9 +987,9 @@ function render(){renderCats();renderCatGrid();
     if(q){return (p.name+" "+p.vehicle+" "+p.brand+" "+p.cat).toLowerCase().indexOf(q)>=0}
     if(curCat!=="All Products"&&p.cat!==curCat)return false;
     if(curVehicle!=="All"&&p.vehicle!==curVehicle)return false;return true});
-  document.getElementById("empty").style.display=(tiles||list.length)?"none":"block";
+  document.getElementById("empty").style.display=(tiles||list.length||(catList&&curCat==="Chain Kit"))?"none":"block";
   var gated=isApprovalGated(),noCust=!customer||!customer.mobile;
-  document.getElementById("grid").innerHTML=list.map(function(p){
+  document.getElementById("grid").innerHTML=(catList&&curCat==="Chain Kit"?chainKitComingSoonCard():"")+list.map(function(p){
     var v=selVariant(p),oos=isOOS(p,v),qty=cart[vkey(p.id,v.label)]||0;
     var varHtml=p.variants.length>1?'<div class="variants">'+p.variants.map(function(x,i){
       return '<button class="var'+(x.label===v.label?" on":"")+'" onclick="pickVar(\''+p.id+"',"+i+')">'+esc(x.label)+"</button>"}).join("")+"</div>":"";
@@ -990,7 +1024,7 @@ function openProduct(id,ev){
 function closeProduct(){openProdId=null;
   var o=document.getElementById("prodOverlay");if(o)o.style.display="none";
   document.body.style.overflow=""}
-document.addEventListener("keydown",function(e){if(e.key==="Escape"&&openProdId)closeProduct()});
+document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var cs=document.getElementById("comingSoonOverlay");if(cs&&cs.style.display==="flex")closeComingSoon();else if(openProdId)closeProduct()});
 function pickVarPopup(i){if(!openProdId)return;selVar[openProdId]=i;render()}
 function changeQtyPopup(dir){var p=openProdId?findP(openProdId):null;if(!p)return;
   changeQty(p.id,selVariant(p).label,dir)}
@@ -1107,7 +1141,12 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
     '<div class="line"><span>કુલ (Subtotal)</span><b>'+money(sub)+"</b></div>"+
     '<div class="line"><span>ડિલિવરી ચાર્જ (Delivery)</span><b>'+(del===0&&sub>0?"FREE":money(del))+"</b></div>"+
     '<div class="line total"><span>ચૂકવવાના (Grand Total)</span><b>'+money(grand)+"</b></div>"+
+    minOrderHtml(sub,addTargetOrder())+
     (hint?'<div class="hint">'+hint+"</div>":"");
+  var orderBtnEl=document.getElementById("orderBtn");
+  if(orderBtnEl){var minRem=minOrderRemaining(minOrderBase(sub,addTargetOrder()));
+    orderBtnEl.textContent=(sub>0&&minRem>0)?"⚠️ હજુ "+money(minRem)+" ઉમેરો (Add "+money(minRem)+" More — Min Order "+money(MIN_ORDER)+")":"💳 પેમેન્ટ કરીને ઓર્ડર મોકલો (Pay & Place Order)";
+    orderBtnEl.setAttribute("aria-disabled",(sub>0&&minRem>0)?"true":"false")}
   renderEmptyCartBtn(es);
   renderUpiBox(grand);
   var prev=orders.length?orders[orders.length-1]:null,box=document.getElementById("addToPrev");
@@ -1133,7 +1172,7 @@ function renderCustomer(){updateLoginButton();
     saved.innerHTML="👤 <b>"+esc(customer.name)+"</b> • "+esc(customer.garage)+"<br>📱 "+esc(customer.mobile)+(customer.code?" • કોડ (Code): <b>"+esc(customer.code)+"</b>":"")+"<br>"+esc(customer.address)}
   else{saved.style.display="none";form.style.display="block"}}
 function validCust(c){return !!(c&&c.name&&c.garage&&/^[6-9]\d{9}$/.test(c.mobile||"")&&c.address)}
-function saveCustomer(c){if(!c.code&&codes[c.mobile])c.code=codes[c.mobile];if(!c.code&&customer&&String(customer.mobile)===String(c.mobile)&&customer.code)c.code=customer.code;customer=c;persistCustomer(c);try{localStorage.removeItem("rkm_details_dismissed")}catch(e){}resetApprovalFor(c.mobile);syncCustomer(c);return c}
+function saveCustomer(c,signInEvent){if(!c.code&&codes[c.mobile])c.code=codes[c.mobile];if(!c.code&&customer&&String(customer.mobile)===String(c.mobile)&&customer.code)c.code=customer.code;customer=c;persistCustomer(c);try{localStorage.removeItem("rkm_details_dismissed")}catch(e){}resetApprovalFor(c.mobile);syncCustomer(c,signInEvent);return c}
 function openDetailsForm(){if(customer){document.getElementById("dName").value=customer.name||"";
   document.getElementById("dGarage").value=customer.garage||"";document.getElementById("dMobile").value=customer.mobile||"";
   document.getElementById("dAddress").value=customer.address||""}
@@ -1156,7 +1195,8 @@ function saveDetailsFirst(){var c={name:document.getElementById("dName").value.t
     mobile:document.getElementById("dMobile").value.trim(),
     address:document.getElementById("dAddress").value.trim()};
   if(!validCust(c)){document.getElementById("dError").style.display="block";return false}
-  saveCustomer(c);closeDetailsForm();renderCustomer();renderCart();refreshProfileIfOpen();return true}
+  var signInEvent=!(customer&&String(customer.mobile)===String(c.mobile));
+  saveCustomer(c,signInEvent);closeDetailsForm();renderCustomer();renderCart();refreshProfileIfOpen();return true}
 function toggleEditCust(){openDetailsForm()}
 var profileEditing=false,profileLogoutArm=false;
 function updateLoginButton(){var b=document.getElementById("custLoginBtn");if(!b)return;
@@ -1256,7 +1296,7 @@ function loginWithCode(prefix){
       if(!(Number(d.code)>0)||Number(d.code)!==Number(codeStr))return fail();
       codes[mobile]=d.code;save("rkm_codes_v2",codes);
       var c={name:d.name||"",garage:d.garage||"",mobile:mobile,address:d.address||"",code:d.code};
-      saveCustomer(c);
+      saveCustomer(c,true);
       setCustomerApproval(mobile,d.approved===true&&!d.removed);
       setBlockedUI(!!d.blocked);
       if(!adminOK&&fbAuth.currentUser&&
@@ -1278,7 +1318,8 @@ function saveProfileDetails(){var c={name:document.getElementById("pName").value
     mobile:document.getElementById("pMobile").value.trim(),
     address:document.getElementById("pAddress").value.trim()};
   if(!validCust(c)){document.getElementById("pError").style.display="block";return false}
-  saveCustomer(c);profileEditing=false;renderProfile();renderCustomer();renderCart();return true}
+  var signInEvent=!(customer&&String(customer.mobile)===String(c.mobile));
+  saveCustomer(c,signInEvent);profileEditing=false;renderProfile();renderCustomer();renderCart();return true}
 function refreshProfileIfOpen(){var o=document.getElementById("profileOverlay");
   if(o&&o.style.display==="flex"&&!profileEditing)renderProfile();updateLoginButton()}
 
@@ -1417,11 +1458,12 @@ function localNotify(title,msg){
   try{if(!("Notification" in window)||Notification.permission!=="granted")return;
     if(navigator.serviceWorker&&navigator.serviceWorker.ready){
       navigator.serviceWorker.ready.then(function(reg){
-        reg.showNotification(title,{body:msg,icon:"icon-192.png"})}).catch(function(){})}
+        reg.showNotification(title,{body:msg,icon:"icon-192.png",tag:"rkm-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),renotify:true})}).catch(function(){})}
     else new Notification(title,{body:msg})}catch(e){}}
 function enableNotifications(){
   var st=document.getElementById("notifyStatus");
   function done(msg){if(st)st.innerHTML=msg;
+    adminLocalAlerts();
     localNotify("🔔 Radha Krishna Motors — Test",
       "Notification chalu chhe! Navo customer ke order aavse to aavu alert malse.")}
   function register(){
@@ -1456,23 +1498,43 @@ function enableNotifications(){
   else if(st)st.innerHTML="⚠️ Notification bandh chhe — phone Settings ma jaine aa app/site mate notification Allow karo."}
 /* While Admin is open on the owner phone, ring locally for new
    pending customers / new orders seen through the live listeners. */
-var knownOrderIds=null,knownPendingMobiles=null;
+/* Seen-list phone par save rahe chhe, etle app bandh hoy tyare aaveli
+   pending request / sign-in app khulta j alert kare, pan darek reload
+   par juni request fari na baje. Permission na hoy to navi request
+   unseen rahe chhe; Notification On karta j backlog alert malse. */
+var adminAlertSeen=load("rkm_admin_alert_seen_v1",null);
+function alertSeenSet(arr){var o={};(arr||[]).forEach(function(x){o[String(x)]=true});return o}
 function adminLocalAlerts(){
   if(!adminOK)return;
-  var oids={},pm={};
+  var oids={},pm={},signIns={};
   (remoteAll||[]).forEach(function(o){if(o&&o.id)oids[o.id]=o});
   (remoteCustomers||[]).forEach(function(c){
-    if(c&&c.mobile&&!c.approved&&!c.removed&&!c.blocked)pm[String(c.mobile)]=c});
-  if(knownOrderIds===null){knownOrderIds=oids;knownPendingMobiles=pm;return}
-  Object.keys(oids).forEach(function(id){if(!knownOrderIds[id]){
+    if(c&&c.mobile&&!c.approved&&!c.removed&&!c.blocked){var m=String(c.mobile);pm[m]=c;
+      if(c.signInEventId)signIns[m+"|"+c.signInEventId]=c}});
+  if(!adminAlertSeen||!adminAlertSeen.ready){
+    adminAlertSeen={ready:true,orders:Object.keys(oids),pending:Object.keys(pm),signIns:Object.keys(signIns)};
+    save("rkm_admin_alert_seen_v1",adminAlertSeen);return}
+  var seenOrders=alertSeenSet(adminAlertSeen.orders),
+      seenPending=alertSeenSet(adminAlertSeen.pending),
+      seenSignIns=alertSeenSet(adminAlertSeen.signIns);
+  var canNotify=("Notification" in window&&Notification.permission==="granted");
+  Object.keys(oids).forEach(function(id){if(!seenOrders[id]&&canNotify){
     var o=oids[id],c=o.customer||{};
     localNotify("🛒 Navo Order — "+money(o.total),
-      (c.garage||c.name||"")+" • "+(c.mobile||""))}});
-  Object.keys(pm).forEach(function(m){if(!knownPendingMobiles[m]){
-    var c=pm[m];
-    localNotify("👤 Navo Customer Request",
-      (c.garage||c.name||"")+" • "+m+" — Admin ma Confirm karo")}});
-  knownOrderIds=oids;knownPendingMobiles=pm}
+      (c.garage||c.name||"")+" • "+(c.mobile||""));
+    seenOrders[id]=true}});
+  Object.keys(pm).forEach(function(m){
+    var c=pm[m],evKey=c.signInEventId?m+"|"+c.signInEventId:"",
+        isNew=!seenPending[m],isSignIn=!!(evKey&&!seenSignIns[evKey]);
+    if((isNew||isSignIn)&&canNotify){
+      localNotify(isSignIn&&!isNew?"👤 Customer Sign In — Confirm Baki":"👤 Navo Customer Request",
+        (c.garage||c.name||"")+" • "+m+(c.code?" • Code "+c.code:"")+" — Admin ma Confirm karo");
+      seenPending[m]=true;if(evKey)seenSignIns[evKey]=true}});
+  adminAlertSeen={ready:true,
+    orders:canNotify?Object.keys(oids):Object.keys(seenOrders).filter(function(id){return !!oids[id]}),
+    pending:canNotify?Object.keys(pm):Object.keys(seenPending).filter(function(m){return !!pm[m]}),
+    signIns:Object.keys(seenSignIns).slice(-200)};
+  save("rkm_admin_alert_seen_v1",adminAlertSeen)}
 function finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,useLink){
   upsertLocal(order);save("rkm_orders",localOrders);refreshOrders();
   writeOrderRemote(order);
@@ -1540,6 +1602,10 @@ function prepareOrder(addToPrev){
   if(addToPrev===true)target=addTargetOrder()||(orders.length?orders[orders.length-1]:null);
   else if(typeof addToPrev==="string"&&addToPrev)target=findOrderById(addToPrev);
   else target=addTargetOrder();
+  var minRem=minOrderRemaining(minOrderBase(sub,target));
+  if(minRem>0){alert("⚠️ ઓછામાં ઓછો ઓર્ડર "+money(MIN_ORDER)+" નો છે.\nહજુ "+money(minRem)+" ની વસ્તુ ઉમેરો, પછી ઓર્ડર થશે.\n(Minimum order is "+money(MIN_ORDER)+". Add "+money(minRem)+" more to place the order.)");
+    renderCart();var cpMin=document.getElementById("cartPanel");
+    if(cpMin&&cpMin.scrollIntoView)cpMin.scrollIntoView({behavior:"smooth"});return null}
   if(target){
     if(!canAddToOrder(target)){alert("આ ઓર્ડર Packed થઈ ગયો છે, એમાં હવે વસ્તુ ઉમેરી શકાશે નહીં. નવો ઓર્ડર કરો.\n(This order is Packed — please place a new order.)");
       if(addTargetId===target.id)cancelAddItems();return null}
@@ -1589,6 +1655,7 @@ function placeOrder(addToPrev,link){if(placingOrder)return false;
   var prep=prepareOrder(addToPrev);if(!prep)return false;
   openPaymentPage(prep);return false}
 function doPlaceOrder(prep){
+  if(minOrderRemaining(prep.newSub)>0){alert("⚠️ ઓછામાં ઓછો ઓર્ડર "+money(MIN_ORDER)+" નો છે. હજુ "+money(minOrderRemaining(prep.newSub))+" ની વસ્તુ ઉમેરો.\n(Minimum order is "+money(MIN_ORDER)+". Add "+money(minOrderRemaining(prep.newSub))+" more.)");renderCart();return}
   var c=prep.c,snap=prep.snap,pay=prep.pay,now=new Date(),order,note="";
   var payNote=prep.amountDue>0?
     "⏳ UPI Payment: "+money(prep.amountDue)+" customer ne bola hai — shop check karke confirm karega. Screenshot bhejo.":
@@ -2430,7 +2497,7 @@ function fetchAdminCustomers(){if(!fbDb||!adminOK||custFetchBusy)return;
   fbDb.collection("customers").get().then(function(snap){
     custFetchBusy=false;
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
-    custFetchRetries=0;
+    custFetchRetries=0;adminLocalAlerts();
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
   }).catch(function(){custFetchBusy=false;
     /* Session replaced by a customer sign-in: Admin list would stay
@@ -2507,19 +2574,33 @@ function bumpCounterToCode(code){var n=Number(code);if(!fbDb||!(n>0))return;
 /* Create customers/{mobile} with a fresh counter code, or add a code to an
    existing doc that has none. Existing approved/blocked/removed and saved
    details are never overwritten by blanks. Resolves {code,approved,blocked,removed}. */
-function ensureCustomerDocWithCode(c){
+function signInEventFields(signInEventId){if(!signInEventId)return{};
+  var stamp;try{stamp=firebase.firestore.FieldValue.serverTimestamp()}
+  catch(e){stamp=new Date().toISOString()}
+  return{lastSignInAt:stamp,signInEventId:String(signInEventId),updatedAt:new Date().toISOString()}}
+function ensureCustomerDocWithCode(c,signInEventId){
   var mobile=String(c.mobile),ref=fbDb.collection("customers").doc(mobile),
       counterRef=fbDb.collection("counters").doc("customerCode");
   return fbDb.runTransaction(function(tx){return tx.get(ref).then(function(doc){
     var d=doc.exists?(doc.data()||{}):null;
-    if(d&&d.code){if(d.createdAt)return{exists:true,data:d};
+    if(d&&d.code){if(d.createdAt){
+      if(signInEventId){var evUpd=signInEventFields(signInEventId);
+        tx.set(ref,evUpd,{merge:true});
+        var ndEv={};Object.keys(d).forEach(function(k){ndEv[k]=d[k]});
+        ndEv.lastSignInAt=new Date().toISOString();ndEv.signInEventId=String(signInEventId);
+        return{exists:true,data:ndEv}}
+      return{exists:true,data:d}}
       /* Doc exists but request time was never saved: stamp it now
          (this repair/re-register moment) so Admin shows a timing. */
       var stampVal;try{stampVal=firebase.firestore.FieldValue.serverTimestamp()}
       catch(e){stampVal=new Date().toISOString()}
-      tx.set(ref,{createdAt:stampVal,updatedAt:new Date().toISOString()},{merge:true});
+      var stampUpd={createdAt:stampVal,updatedAt:new Date().toISOString()};
+      var evFields2=signInEventFields(signInEventId);
+      Object.keys(evFields2).forEach(function(k){stampUpd[k]=evFields2[k]});
+      tx.set(ref,stampUpd,{merge:true});
       var nd2={};Object.keys(d).forEach(function(k){nd2[k]=d[k]});
       nd2.createdAt=new Date().toISOString();
+      if(signInEventId){nd2.lastSignInAt=new Date().toISOString();nd2.signInEventId=String(signInEventId)}
       return{exists:true,data:nd2}}
     return tx.get(counterRef).then(function(snap){
       var n=((snap.exists&&snap.data().value)||0)+1,code=fmtCode(n);
@@ -2528,9 +2609,12 @@ function ensureCustomerDocWithCode(c){
         if(!d.createdAt){try{upd.createdAt=firebase.firestore.FieldValue.serverTimestamp()}
           catch(e){upd.createdAt=new Date().toISOString()}}
         upd.updatedAt=new Date().toISOString();
+        var evFields3=signInEventFields(signInEventId);
+        Object.keys(evFields3).forEach(function(k){upd[k]=evFields3[k]});
         tx.set(ref,upd,{merge:true});
         var nd={};Object.keys(d).forEach(function(k){nd[k]=d[k]});
         Object.keys(upd).forEach(function(k){nd[k]=upd[k]});
+        if(signInEventId)nd.lastSignInAt=new Date().toISOString();
         if(!custCreatedDate(nd))nd.createdAt=new Date().toISOString();
         return{exists:true,data:nd}}
       var createdAtVal;try{createdAtVal=firebase.firestore.FieldValue.serverTimestamp()}
@@ -2538,9 +2622,12 @@ function ensureCustomerDocWithCode(c){
       var fresh=custDetailFields(c);fresh.mobile=mobile;fresh.code=code;
       fresh.blocked=false;fresh.approved=false;fresh.removed=false;
       fresh.createdAt=createdAtVal;fresh.updatedAt=new Date().toISOString();
+      var evFields4=signInEventFields(signInEventId);
+      Object.keys(evFields4).forEach(function(k){fresh[k]=evFields4[k]});
       tx.set(ref,fresh);
       var rd={};Object.keys(fresh).forEach(function(k){rd[k]=fresh[k]});
       rd.createdAt=new Date().toISOString();
+      if(signInEventId)rd.lastSignInAt=new Date().toISOString();
       return{created:true,data:rd}})})})}
 /* Only non-empty detail fields, so a blank form/old record can never wipe
    a name/garage/address already saved in the database. */
@@ -2552,9 +2639,9 @@ function custDetailFields(c){var out={};if(!c)return out;
    sign-in would kick Admin out, so write the customer doc with Admin
    rights instead. Existing approved/blocked/removed/code preserved;
    a brand-new customer starts pending with the next code. */
-function ensureCustomerDocAsAdmin(c){if(!fbDb||!c||!c.mobile)return;
+function ensureCustomerDocAsAdmin(c,signInEventId){if(!fbDb||!c||!c.mobile)return;
   var mobile=String(c.mobile);
-  ensureCustomerDocWithCode(c).then(function(res){
+  ensureCustomerDocWithCode(c,signInEventId).then(function(res){
     var d=(res&&res.data)||{};
     applyCustomerCode(mobile,d.code);saveCustCreated(mobile,d.createdAt);
     if(d.code)bumpCounterToCode(d.code);
@@ -2568,11 +2655,11 @@ var customerRepairing={};
    the owner sees the customer in Admin pending. Existing doc never
    overwritten (approved/blocked/removed/code preserved); a doc without a
    code gets the next code. */
-function ensureCustomerDoc(c){if(!fbDb||!c||!c.mobile)return;
+function ensureCustomerDoc(c,signInEventId){if(!fbDb||!c||!c.mobile)return;
   var mobile=String(c.mobile);
   if(customerRepairing[mobile])return;
   customerRepairing[mobile]=true;
-  ensureCustomerDocWithCode(c).then(function(res){
+  ensureCustomerDocWithCode(c,signInEventId).then(function(res){
     delete customerRepairing[mobile];
     if(res&&res.created&&!adminOK)notifyShop("👤 Navo Customer Request",
       ((c.garage||c.name||"")+" • "+mobile+
@@ -2586,31 +2673,35 @@ function ensureCustomerDoc(c){if(!fbDb||!c||!c.mobile)return;
     /* Merge any newer typed details into an existing doc (blanks never wipe). */
     if(res&&res.exists){var upd=custDetailFields(c);upd.mobile=mobile;
       upd.updatedAt=new Date().toISOString();
+      var evFields5=signInEventFields(signInEventId);
+      Object.keys(evFields5).forEach(function(k){upd[k]=evFields5[k]});
       fbDb.collection("customers").doc(mobile).set(upd,{merge:true}).catch(function(){})}
   }).catch(function(){delete customerRepairing[mobile];markFbUnavailable()})}
-function afterCustomerAuth(c){var mobile=String(c.mobile);
+function afterCustomerAuth(c,signInEventId){var mobile=String(c.mobile);
   startMyOrders(mobile);
   if(unsubCustDoc){unsubCustDoc();unsubCustDoc=null}
   var ref=fbDb.collection("customers").doc(mobile);
   unsubCustDoc=ref.onSnapshot(function(doc){
     if(!doc.exists){setBlockedUI(false);setCustomerApproval(mobile,false);
-      ensureCustomerDoc(c);return}
+      ensureCustomerDoc(c,signInEventId);return}
     var d=doc.data()||{};applyCustomerCode(mobile,d.code);saveCustCreated(mobile,d.createdAt);setBlockedUI(!!d.blocked);
     setCustomerApproval(mobile,d.approved===true&&!d.removed);
   },function(){markFbUnavailable()});
-  ensureCustomerDoc(c)}
-function syncCustomer(c){if(!c||!c.mobile)return;
+  ensureCustomerDoc(c,signInEventId)}
+function syncCustomer(c,signInEvent){if(!c||!c.mobile)return;
+  var signInEventId=typeof signInEvent==="string"?signInEvent:
+    (signInEvent?("signin-"+Date.now()+"-"+Math.random().toString(36).slice(2,10)):"");
   if(!fbAuth||!fbDb){markFbUnavailable();return}
   var cur=fbAuth.currentUser;
-  if(adminOK||(cur&&isAdminEmail(cur.email))){ensureCustomerDocAsAdmin(c);return}
-  if(!authReady||adminLoginBusy){pendingSyncCustomer=c;return}
+  if(adminOK||(cur&&isAdminEmail(cur.email))){ensureCustomerDocAsAdmin(c,signInEventId);return}
+  if(!authReady||adminLoginBusy){pendingSyncCustomer=c;pendingSyncSignInEvent=signInEventId;return}
   var mobile=String(c.mobile),email=mobile+"@rkm.customer",pass="rkm-"+mobile;
-  if(customerSyncMobile===mobile&&cur&&String(cur.email||"").toLowerCase()===email){ensureCustomerDoc(c);return;}
+  if(customerSyncMobile===mobile&&cur&&String(cur.email||"").toLowerCase()===email){ensureCustomerDoc(c,signInEventId);return;}
   customerSyncMobile=mobile;
   fbAuth.signInWithEmailAndPassword(email,pass)
-    .then(function(){afterCustomerAuth(c)})
+    .then(function(){afterCustomerAuth(c,signInEventId)})
     .catch(function(){fbAuth.createUserWithEmailAndPassword(email,pass)
-      .then(function(){afterCustomerAuth(c)})
+      .then(function(){afterCustomerAuth(c,signInEventId)})
       .catch(function(){customerSyncMobile="";markFbUnavailable()})})}
 function initFirebase(){if(typeof firebase==="undefined"){markFbUnavailable();return}
   try{
@@ -2622,22 +2713,22 @@ function initFirebase(){if(typeof firebase==="undefined"){markFbUnavailable();re
   },function(){});
   fbAuth.onAuthStateChanged(function(user){
     var firstAuth=!authReady;authReady=true;
-    if(user&&isAdminEmail(user.email)){adminOK=true;pendingSyncCustomer=null;rememberAdminEmail(user.email);startAdminListeners();
-      if(customer&&customer.mobile)ensureCustomerDocAsAdmin(customer);
+    if(user&&isAdminEmail(user.email)){adminOK=true;var pendEv=pendingSyncSignInEvent;pendingSyncCustomer=null;pendingSyncSignInEvent="";rememberAdminEmail(user.email);startAdminListeners();
+      if(customer&&customer.mobile)ensureCustomerDocAsAdmin(customer,pendEv);
       updateApprovalUI();render();renderCart();
       if(adminIsOpen()){document.getElementById("adminLogin").style.display="none";
         document.getElementById("adminBody").style.display="block";showAdminSection("orders");renderAdmin()}
       if(!metaExists){fbDb.collection("meta").doc("settings").get().then(function(doc){
         if(!doc.exists)saveMeta()}).catch(function(){})}}
     else if(!user){adminOK=false;updateAdminVisibility();updateApprovalUI();render();renderCart();
-      if(!adminLoginBusy){var pc=pendingSyncCustomer;pendingSyncCustomer=null;
-        if(pc)syncCustomer(pc);else if(customer&&customer.mobile)syncCustomer(customer)}}
-    else if(!adminOK){var pc2=pendingSyncCustomer;pendingSyncCustomer=null;
-      if(pc2)syncCustomer(pc2);else if(customer&&customer.mobile)syncCustomer(customer)}
+      if(!adminLoginBusy){var pc=pendingSyncCustomer,pcEv=pendingSyncSignInEvent;pendingSyncCustomer=null;pendingSyncSignInEvent="";
+        if(pc)syncCustomer(pc,pcEv);else if(customer&&customer.mobile)syncCustomer(customer)}}
+    else if(!adminOK){var pc2=pendingSyncCustomer,pc2Ev=pendingSyncSignInEvent;pendingSyncCustomer=null;pendingSyncSignInEvent="";
+      if(pc2)syncCustomer(pc2,pc2Ev);else if(customer&&customer.mobile)syncCustomer(customer)}
   });
   /* While Admin is open, refresh customers periodically so a new
      request + pending badge appear even if the live listener stalls. */
-  setInterval(function(){if(adminOK&&adminIsOpen()&&!document.hidden){
+  setInterval(function(){if(adminOK){
     startAdminListeners();fetchAdminCustomers()}},30000)}
 
 
@@ -2670,6 +2761,7 @@ function navState(){var parts=[],depth=0;
   if(navVisible("profileOverlay")){depth++;parts.push("profile");
     if(profileEditing&&customer&&customer.mobile){depth++;parts.push("profileedit")}}
   if(openProdId&&navVisible("prodOverlay")){depth++;parts.push("product")}
+  if(navVisible("comingSoonOverlay")){depth++;parts.push("comingsoon")}
   if(navVisible("printSheet")){depth++;parts.push("print")}
   if(navVisible("payOverlay")){depth++;parts.push("payment")}
   if(navVisible("pinOverlay")){depth++;parts.push("pin")}
@@ -2678,6 +2770,7 @@ function navScrollTo(id){var el=document.getElementById(id);
   if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});
   else window.scrollTo({top:0,behavior:"smooth"})}
 function goBackAction(){
+  if(navVisible("comingSoonOverlay")){closeComingSoon();return true}
   if(navVisible("payOverlay")){closePaymentPage();return true}
   if(navVisible("pinOverlay")){cancelAdminPin();return true}
   if(navVisible("printSheet")){closePrintSheet();return true}
@@ -2800,7 +2893,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=93;
+  var APP_VERSION=94;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
