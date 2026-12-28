@@ -232,6 +232,11 @@ body>*:not(#printArea){display:none!important}
 .custbox{position:relative;background:#fff;border-radius:18px;padding:18px;max-width:440px;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 .custclose{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:2px solid #57b368;background:#fff;color:#111;font-size:22px;font-weight:800;line-height:1;cursor:pointer;font-family:inherit}
 #custOverlay .custbox h2{padding-right:52px}
+.detailshead{position:sticky;top:-18px;z-index:6;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#fff;margin:-18px -18px 10px;padding:14px 14px 10px 18px;border-bottom:1px solid #e3e3e3;border-radius:18px 18px 0 0}
+.detailshead h2{padding-right:0!important;margin-top:6px}
+.detailscancel{flex:0 0 auto;min-width:92px;height:50px;border-radius:25px;border:2.5px solid #b00020;background:#fff;color:#b00020;font-size:22px;font-weight:800;line-height:1;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.detailscancel span{font-size:15px}
+.detailsactions{position:sticky;bottom:-18px;z-index:6;background:#fff;margin:10px -18px -18px;padding:4px 18px 16px;border-top:1px solid #e3e3e3}
 .custbox h2{font-size:20px;margin-bottom:4px;color:#111}
 .custerr{display:none;background:#fdecea;border:1.5px solid #b00020;color:#b00020;border-radius:11px;padding:10px 12px;font-weight:800;font-size:14px;margin-top:12px;line-height:1.5}
 .installbar{margin:10px 0 2px}
@@ -308,16 +313,20 @@ header{padding-left:72px}
 </header>
 <div class="custoverlay" id="custOverlay" onclick="if(event.target===this)closeDetailsForm(true)">
   <div class="custbox">
-    <button type="button" class="custclose" aria-label="Close" onclick="closeDetailsForm(true)">✕</button>
-    <h2>તમારી વિગત ભરો (Fill Your Details)</h2>
+    <div class="detailshead">
+      <h2>તમારી વિગત ભરો (Fill Your Details)</h2>
+      <button type="button" class="detailscancel" aria-label="Cancel" onclick="closeDetailsForm(true)">✕<span>Cancel</span></button>
+    </div>
     <div class="hint">એક વાર ભરી દો — પછી દરેક ઓર્ડર વખતે વિગત આપોઆપ આવી જશે, ફરી ભરવી નહીં પડે.<br>(Fill once — your details will auto-fill on every order.)</div>
     <label>નામ (Person Name)</label><input id="dName" placeholder="તમારું નામ">
     <label>ગેરેજનું નામ (Garage Name)</label><input id="dGarage" placeholder="ગેરેજનું નામ">
     <label>મોબાઈલ નંબર (Mobile Number)</label><input id="dMobile" inputmode="numeric" maxlength="10" placeholder="10 અંકનો નંબર">
     <label>ગેરેજનું સરનામું (Garage Address)</label><textarea id="dAddress" rows="2" placeholder="ગેરેજનું પૂરું સરનામું"></textarea>
     <div class="custerr" id="dError">કૃપા કરીને નામ, ગેરેજ, 10 અંકનો મોબાઈલ અને સરનામું બરાબર ભરો.<br>(Please fill name, garage, 10-digit mobile and address.)</div>
-    <button class="btn" onclick="saveDetailsFirst()">સેવ કરો (Save &amp; Continue)</button>
-    <button type="button" class="btn white" onclick="closeDetailsForm(true)">પછી ભરીશ (Later)</button>
+    <div class="detailsactions">
+      <button class="btn" onclick="saveDetailsFirst()">સેવ કરો (Save &amp; Continue)</button>
+      <button type="button" class="btn white" onclick="closeDetailsForm(true)">પછીથી (Later)</button>
+    </div>
     <div id="detailsCodeLogin"></div>
   </div>
 </div>
