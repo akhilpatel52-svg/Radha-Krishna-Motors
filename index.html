@@ -327,7 +327,6 @@ header{padding-left:72px}
       <button class="btn" onclick="saveDetailsFirst()">સેવ કરો (Save &amp; Continue)</button>
       <button type="button" class="btn white" onclick="closeDetailsForm(true)">પછીથી (Later)</button>
     </div>
-    <div id="detailsCodeLogin"></div>
   </div>
 </div>
 <div class="custoverlay" id="profileOverlay">
@@ -424,7 +423,7 @@ header{padding-left:72px}
       <div class="hint"><b>નોંધ:</b> ડેટાબેઝ જોડાયેલો છે — ઓર્ડર, રેટ, સ્ટોક, નોટિસ બધા ગ્રાહકોને <b>લાઈવ</b> દેખાશે.<br><b>Note:</b> Database connected — orders, rates, stock and notice sync <b>live</b> for all customers.</div>
       <div class="adminmenu">
         <button id="admBtn-orders" class="on" onclick="showAdminSection('orders')">📦 ઓર્ડર<br>(Orders)</button>
-        <button id="admBtn-customers" onclick="showAdminSection('customers')">👥 ગ્રાહક / કોડ<br>(Customers / Code)<span id="pendingBadge"></span></button>
+        <button id="admBtn-customers" onclick="showAdminSection('customers')">👥 ગ્રાહક<br>(Customers)<span id="pendingBadge"></span></button>
         <button id="admBtn-rates" onclick="showAdminSection('rates')">🏷️ રેટ અને સ્ટોક<br>(Rate &amp; Stock)</button>
         <button id="admBtn-add" onclick="showAdminSection('add')">➕ પ્રોડક્ટ ઉમેરો<br>(Add Product)</button>
         <button id="admBtn-notice" onclick="showAdminSection('notice')">📢 નોટિસ અને બેનર<br>(Notice &amp; Banner)</button>
@@ -463,8 +462,8 @@ header{padding-left:72px}
 
       <div class="adminsec" id="sec-customers">
         <h2>👥 ગ્રાહક શોધો (Search Customer)</h2>
-        <label>ગ્રાહક કોડ અથવા મોબાઈલ નંબર (Customer Code or Mobile Number)</label>
-        <input id="custSearch" inputmode="numeric" placeholder="દા.ત. 0001 અથવા 10 અંકનો મોબાઈલ" onkeydown="if(event.key==='Enter')searchCustomer()">
+        <label>મોબાઈલ નંબર અથવા નામ (Mobile Number or Name)</label>
+        <input id="custSearch" inputmode="numeric" placeholder="10 અંકનો મોબાઈલ અથવા નામ / ગેરેજ" onkeydown="if(event.key==='Enter')searchCustomer()">
         <button class="btn" onclick="searchCustomer()">🔍 શોધો (Search)</button>
         <div id="custDetail"></div>
         <h2 style="margin-top:20px">બધા ગ્રાહક (All Customers)</h2>
@@ -786,22 +785,22 @@ function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 /* Customer details must survive leaving/reopening the site: dual-save to
    localStorage AND a 1-year cookie, restore from cookie if localStorage was
    cleared. (WhatsApp in-app browser vs Safari/PWA still have separate
-   storage — code login below covers that case.) */
+   storage.) */
 function persistCustomer(c){save("rkm_customer",c);
   try{document.cookie="rkm_customer="+encodeURIComponent(JSON.stringify(c))+";max-age=31536000;path=/;SameSite=Lax"}catch(e){}
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
 function clearPersistedCustomer(){try{localStorage.removeItem("rkm_customer")}catch(e){}
   try{document.cookie="rkm_customer=;max-age=0;path=/;SameSite=Lax"}catch(e){}}
 function restoredCustomer(){var c=load("rkm_customer",null);
-  if(c&&c.mobile)return c;
+  if(c&&c.mobile){delete c.code;return c}
   try{var m=document.cookie.match(/(?:^|; )rkm_customer=([^;]*)/);
     if(m){c=JSON.parse(decodeURIComponent(m[1]));
-      if(c&&c.mobile){save("rkm_customer",c);return c}}}catch(e){}
+      if(c&&c.mobile){delete c.code;save("rkm_customer",c);return c}}}catch(e){}
   return null}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 var overrides=load("rkm_overrides",{}), minOverrides=load("rkm_mins",{}), prodEdits=load("rkm_prod_edits",{}), added=load("rkm_added",[]), cart=load("rkm_cart",{}),
-    localOrders=load("rkm_orders",[]), orders=[], customer=restoredCustomer(), codes=load("rkm_codes",{}),
+    localOrders=load("rkm_orders",[]), orders=[], customer=restoredCustomer(),
     selVar={}, curCat="All Products", curVehicle="All", locLink="", adminOK=false;
 var adminSection="orders", adminReturnTab="shop", removeArm={}, currentCustMobile="", orderRangeDays=1, orderStatusTab="All", installBarPrevDisplay="", openOrderId="";
 var adminRevealed=false, titleTaps=0, titleTapTimer=null;
@@ -1058,19 +1057,16 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
 function renderCustomer(){updateLoginButton();
   var saved=document.getElementById("custSaved"),form=document.getElementById("custForm");
   if(customer&&customer.mobile){saved.style.display="block";form.style.display="none";
-    saved.innerHTML="👤 <b>"+esc(customer.name)+"</b> • "+esc(customer.garage)+"<br>📱 "+esc(customer.mobile)+" • કોડ (Code): <b>"+esc(customer.code||"")+"</b><br>"+esc(customer.address)}
+    saved.innerHTML="👤 <b>"+esc(customer.name)+"</b> • "+esc(customer.garage)+"<br>📱 "+esc(customer.mobile)+"<br>"+esc(customer.address)}
   else{saved.style.display="none";form.style.display="block"}}
 function validCust(c){return !!(c&&c.name&&c.garage&&/^[6-9]\d{9}$/.test(c.mobile||"")&&c.address)}
-function saveCustomer(c){if(!codes[c.mobile]){var n=Object.keys(codes).length+1;codes[c.mobile]=("000"+n).slice(-4);save("rkm_codes",codes)}
-  c.code=codes[c.mobile];customer=c;persistCustomer(c);try{localStorage.removeItem("rkm_details_dismissed")}catch(e){}resetApprovalFor(c.mobile);syncCustomer(c);return c}
+function saveCustomer(c){delete c.code;customer=c;persistCustomer(c);try{localStorage.removeItem("rkm_details_dismissed")}catch(e){}resetApprovalFor(c.mobile);syncCustomer(c);return c}
 function openDetailsForm(){if(customer){document.getElementById("dName").value=customer.name||"";
   document.getElementById("dGarage").value=customer.garage||"";document.getElementById("dMobile").value=customer.mobile||"";
   document.getElementById("dAddress").value=customer.address||""}
   else{["dName","dGarage","dMobile","dAddress"].forEach(function(id){
     document.getElementById(id).value=""})}
   document.getElementById("dError").style.display="none";
-  var dcl=document.getElementById("detailsCodeLogin");
-  if(dcl)dcl.innerHTML=(customer&&customer.mobile)?"":codeLoginHtml("dcl");
   document.getElementById("custOverlay").style.display="flex";
   if(document.body)document.body.style.overflow="hidden"}
 /* Details form is optional for browsing: closing it (✕ / Later / backdrop)
@@ -1097,7 +1093,7 @@ function profileStatus(){if(customerBlocked)return{key:"blocked",label:"⛔ Bloc
     else if(approvalCache(m)===true)approved=true}
   return approved?{key:"approved",label:"✅ Confirmed"}:{key:"pending",label:"⏳ Wait for Approval"}}
 function tellShopLink(c){c=c||customer||{};
-  var text="Namaste, hu "+(c.name||"")+", "+(c.garage||"")+", Code "+(c.code||"")+
+  var text="Namaste, hu "+(c.name||"")+", "+(c.garage||"")+", mobile "+(c.mobile||"")+
     ". Mane website par confirm karo jethi rate ane order khule.";
   return "https://wa.me/918128146802?text="+encodeURIComponent(text)}
 function profileFormHtml(c){c=c||{};
@@ -1109,14 +1105,12 @@ function profileFormHtml(c){c=c||{};
   '<label>ગેરેજનું સરનામું (Garage Address)</label><textarea id="pAddress" rows="2" placeholder="ગેરેજનું પૂરું સરનામું">'+esc(c.address||"")+'</textarea>'+
   '<div class="custerr" id="pError">કૃપા કરીને નામ, ગેરેજ, 10 અંકનો મોબાઈલ અને સરનામું બરાબર ભરો.<br>(Please fill name, garage, 10-digit mobile and address.)</div>'+
   '<button class="btn" onclick="saveProfileDetails()">સેવ કરો (Save)</button>'+
-  '<button class="btn white" onclick="closeProfile()">✕ બંધ કરો (Close)</button>'+
-  ((customer&&customer.mobile)?"":codeLoginHtml("cl"))}
+  '<button class="btn white" onclick="closeProfile()">✕ બંધ કરો (Close)</button>'}
 function renderProfile(){var body=document.getElementById("profileBody");if(!body)return;
   updateLoginButton();
   if(!customer||!customer.mobile||profileEditing){body.innerHTML=profileFormHtml(customer||{});return}
   var st=profileStatus();
   body.innerHTML='<h2>👤 તમારી પ્રોફાઇલ (Your Profile)</h2>'+
-  '<div class="profileline">Code: <b>'+esc(customer.code||"")+'</b></div>'+
   '<div class="profileline">Name: <b>'+esc(customer.name||"")+'</b></div>'+
   '<div class="profileline">Garage Name: <b>'+esc(customer.garage||"")+'</b></div>'+
   '<div class="profileline">Number: <b>'+esc(customer.mobile||"")+'</b></div>'+
@@ -1134,9 +1128,9 @@ function closeProfile(){profileEditing=false;profileLogoutArm=false;
   if(document.body)document.body.style.overflow=""}
 function editProfile(){profileEditing=true;profileLogoutArm=false;renderProfile()}
 /* Customer logout: clears only this device (details, cart, approval/blocked
-   cache) and the silent customer auth. Database record, code and approval
-   stay untouched, so the same mobile gets the same code + approval back on
-   re-login (ensureCustomerDoc). Admin login/session is never touched: if
+   cache) and the silent customer auth. Database record and approval stay
+   untouched, so the same mobile gets its approval back when details are
+   filled again (ensureCustomerDoc). Admin login/session is never touched: if
    the signed-in user is an admin, we do not sign out at all. */
 function customerLogout(){
   if(!profileLogoutArm){profileLogoutArm=true;renderProfile();
@@ -1166,51 +1160,6 @@ function saveProfileDetails(){var c={name:document.getElementById("pName").value
     address:document.getElementById("pAddress").value.trim()};
   if(!validCust(c)){document.getElementById("pError").style.display="block";return false}
   saveCustomer(c);profileEditing=false;renderProfile();renderCustomer();renderCart();return true}
-/* Code login: mobile + customer code BOTH must match customers/{mobile}.
-   Code 5 and 0005 both work (numeric compare). Someone else's code alone
-   never opens anything because the mobile must match that code's record.
-   Silent auth signs in as that mobile first, so Firestore rules only ever
-   let this device read its own customer doc. */
-function codeLoginHtml(prefix){
-  return '<div style="border-top:2px dashed #57b368;margin-top:16px;padding-top:12px">'+
-  '<h2>પહેલેથી ગ્રાહક છો? (Already a customer?)</h2>'+
-  '<div class="hint">તમારો મોબાઈલ નંબર અને ગ્રાહક કોડ નાખો — તમારી વિગત આપોઆપ આવી જશે. કોડ 5 કે 0005, બંને ચાલશે.<br>(Enter your mobile number and customer code — your details will come automatically. Code 5 or 0005, both work.)</div>'+
-  '<label>મોબાઈલ નંબર (Mobile Number)</label><input id="'+prefix+'Mobile" inputmode="numeric" maxlength="10" placeholder="10 અંકનો નંબર">'+
-  '<label>ગ્રાહક કોડ (Customer Code)</label><input id="'+prefix+'Code" inputmode="numeric" placeholder="દા.ત. 5 અથવા 0005">'+
-  '<div class="custerr" id="'+prefix+'Error">❌ નંબર અથવા કોડ ખોટો છે (Number or code is wrong)</div>'+
-  '<button class="btn" onclick="loginWithCode(\''+prefix+'\')">કોડથી લોગિન કરો (Login with Code)</button></div>'}
-function loginWithCode(prefix){
-  var mEl=document.getElementById(prefix+"Mobile"),cEl=document.getElementById(prefix+"Code"),
-      eEl=document.getElementById(prefix+"Error");
-  var mobile=(mEl?mEl.value:"").trim(),codeStr=(cEl?cEl.value:"").trim();
-  function fail(){if(eEl){eEl.textContent="❌ નંબર અથવા કોડ ખોટો છે (Number or code is wrong)";eEl.style.display="block"}return false}
-  if(!/^[6-9]\d{9}$/.test(mobile)||!/^\d+$/.test(codeStr)||!(Number(codeStr)>0))return fail();
-  if(!fbDb||!fbAuth){if(eEl){eEl.textContent="❌ ઇન્ટરનેટ તપાસીને ફરી પ્રયાસ કરો (Check internet and try again)";eEl.style.display="block"}return false}
-  if(eEl)eEl.style.display="none";
-  function proceed(){
-    fbDb.collection("customers").doc(mobile).get().then(function(doc){
-      if(!doc.exists)return fail();
-      var d=doc.data()||{};
-      if(!(Number(d.code)>0)||Number(d.code)!==Number(codeStr))return fail();
-      codes[mobile]=d.code;save("rkm_codes",codes);
-      var c={name:d.name||"",garage:d.garage||"",mobile:mobile,address:d.address||""};
-      saveCustomer(c);
-      setCustomerApproval(mobile,d.approved===true&&!d.removed);
-      setBlockedUI(!!d.blocked);
-      if(!adminOK&&fbAuth.currentUser&&
-         String(fbAuth.currentUser.email||"").toLowerCase()===mobile+"@rkm.customer")
-        afterCustomerAuth(c);
-      closeDetailsForm();profileEditing=false;renderProfile();
-      document.getElementById("profileOverlay").style.display="flex";
-      if(document.body)document.body.style.overflow="hidden";
-      renderCustomer();renderCart();updateApprovalUI();render();return true
-    }).catch(function(){return fail()})}
-  var cur=fbAuth.currentUser;
-  if(adminOK||(cur&&String(cur.email||"").toLowerCase()===mobile+"@rkm.customer"))proceed();
-  else fbAuth.signInWithEmailAndPassword(mobile+"@rkm.customer","rkm-"+mobile)
-    .then(function(){customerSyncMobile=mobile;proceed()})
-    .catch(function(){return fail()});
-  return true}
 function refreshProfileIfOpen(){var o=document.getElementById("profileOverlay");
   if(o&&o.style.display==="flex"&&!profileEditing)renderProfile();updateLoginButton()}
 
@@ -1308,7 +1257,7 @@ function waPad(left,right){left=String(left);right=String(right);var w=30,sp=w-l
 function waShortName(n){n=String(n).replace(/Assembly/g,"Assy").replace(/Accelerator/g,"Accel.").replace(/Carburetor/g,"Carb.").replace(/Indicator/g,"Ind.").replace(/Disc Brake Lever/g,"Disc Lever").replace(/\s+/g," ").trim();return n}
 function orderText(c,items,sub,del,grand,pay,note,todayNo){var L="━━━━━━━━━━━━━━━",lines=["🧾 *RADHA KRISHNA MOTORS*"];
   if(todayNo)lines.push("Bill No - "+padBillNo(todayNo));
-  lines.push(L,"👤 "+c.name+(c.code?" ("+c.code+")":""),"🏪 "+c.garage,"📞 "+c.mobile,"📍 "+c.address);
+  lines.push(L,"👤 "+c.name,"🏪 "+c.garage,"📞 "+c.mobile,"📍 "+c.address);
   if(locLink)lines.push("Location: "+locLink);
   if(note)lines.push(note);
   lines.push(L,"```");
@@ -1482,7 +1431,7 @@ function adminOrderHtml(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf(
   var sum='<button type="button" id="ordsum-'+esc(o.id)+'" class="ordsum'+(open?" open":"")+'" onclick="toggleOrderDetail(\''+o.id+'\')" aria-expanded="'+(open?"true":"false")+'">'+
     '<span class="ordsum-top"><span class="ordsum-no">'+(no?billNoLabel(no):"Order "+esc(o.id))+'</span>'+
     '<span class="ordsum-total">'+money(o.total)+'</span></span>'+
-    '<span class="ordsum-who" style="display:block">'+esc(who)+(c.code?" (Code "+esc(c.code)+")":"")+'</span>'+
+    '<span class="ordsum-who" style="display:block">'+esc(who)+'</span>'+
     '<span class="ordsum-meta" style="display:block">'+d.toLocaleDateString("en-IN")+" • "+
       d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+" • "+itemCount+" item"+(itemCount===1?"":"s")+
       (o.payment?" • "+esc(payLabel(o.payment)):"")+'</span>'+
@@ -1517,8 +1466,7 @@ function orderHtml(o,admin){var d=new Date(o.date),c=o.customer||{};
     '<div class="bill-sub">📞 81281 46802</div></div>'+
     '<div class="bill-meta"><span>Order: '+esc(o.id)+'</span><span>'+
       d.toLocaleDateString("en-IN")+" • "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"</span></div>"+
-    ((c.garage||c.code)?'<div class="bill-garage">Garage: '+esc(c.garage||"—")+
-      (c.code?" (Code "+esc(c.code)+")":"")+"</div>":"")+
+    (c.garage?'<div class="bill-garage">Garage: '+esc(c.garage)+"</div>":"")+
     ((c.name||c.mobile)?'<div class="bill-customer">'+esc(c.name||"")+
       (c.name&&c.mobile?" • ":"")+(c.mobile?"📱 "+esc(c.mobile):"")+"</div>":"")+
     (no?'<div class="bill-no">'+billNoLabel(no)+"</div>":"")+
@@ -1539,7 +1487,7 @@ function printOrderBlock(o){var d=new Date(o.date),c=o.customer||{},no=todayNoOf
       '</td><td class="pr-num">'+((Number(i.qty)||0)<=0?'0 nos<br>❌ સ્ટોકમાં નથી (Out of Stock)':esc(i.qty)+' nos')+'</td><td class="pr-num">'+money((Number(i.qty)||0)<=0?0:(Number(i.total)||0))+'</td></tr>'}).join("");
   return '<div class="pr-order"><h2>ઓર્ડર (Order) '+esc(o.id)+'</h2>'+
   '<div class="pr-meta">'+(no?'<b>'+billNoLabel(no)+'</b><br>':"")+'તારીખ (Date): '+d.toLocaleDateString("en-IN")+" "+d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+"<br>"+
-  'ગ્રાહક (Customer): <b>'+esc(c.name||"—")+'</b> • કોડ (Code): '+esc(c.code||"—")+"<br>"+
+  'ગ્રાહક (Customer): <b>'+esc(c.name||"—")+"</b><br>"+
   'ગેરેજ (Garage): '+esc(c.garage||"—")+"<br>"+
   'મોબાઈલ (Mobile): '+esc(c.mobile||"—")+"<br>"+
   'સરનામું (Address): '+esc(c.address||"—")+"</div>"+
@@ -1675,7 +1623,7 @@ function removeAdminPin(){if(!adminPinHash)return;
     btnFeedback("pinRemoveBtn","✅ PIN કાઢી નાખ્યો (PIN removed)","PIN કાઢો (Remove PIN)")})}
 function clearTestData(){requireAdminPin("ટેસ્ટ ઓર્ડર સાફ (Clear Test Orders)",doClearTestData)}
 function doClearTestData(){["rkm_orders","rkm_cart","rkm_customer","rkm_codes","rkm_approval","rkm_blocked"].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});clearPersistedCustomer();
-localOrders=[];remoteMine=[];refreshOrders();cart={};customer=null;codes={};removeArm={};currentCustMobile="";customerSyncMobile="";customerApproved=null;approvalMobile="";setBlockedUI(false);updateApprovalUI();
+localOrders=[];remoteMine=[];refreshOrders();cart={};customer=null;removeArm={};currentCustMobile="";customerSyncMobile="";customerApproved=null;approvalMobile="";setBlockedUI(false);updateApprovalUI();
 render();renderCart();renderMyOrders();renderAdmin();updateLoginButton();refreshProfileIfOpen();
 document.getElementById("custDetail").innerHTML="";document.getElementById("custSearch").value="";
 btnFeedback("clearBtn","✅ Saaf thai gayu (Cleared)","🗑 ટેસ્ટ ઓર્ડર સાફ કરો (Clear Test Orders)")}
@@ -1750,23 +1698,19 @@ function custRequestLabel(c){var d=custCreatedDate(c);if(!d)return "";
   }catch(e){return d.toLocaleDateString("en-IN")+", "+
     d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true}).replace(/\b(am|pm)\b/i,function(m){return m.toUpperCase()})}}
 function knownCustomers(){var map={};
-  Object.keys(codes).forEach(function(m){map[m]={mobile:m,code:codes[m],name:"",garage:"",address:"",blocked:false,approved:false,removed:false}});
   orders.forEach(function(o){if(o.customer&&o.customer.mobile){var m=String(o.customer.mobile);
     var prev=map[m]||{};
-    map[m]={mobile:m,code:o.customer.code||codes[m]||prev.code||"",name:o.customer.name||prev.name||"",
+    map[m]={mobile:m,name:o.customer.name||prev.name||"",
       garage:o.customer.garage||prev.garage||"",address:o.customer.address||prev.address||"",blocked:!!prev.blocked,approved:prev.approved===true,removed:!!prev.removed,createdAt:prev.createdAt||null}}});
   remoteCustomers.forEach(function(c){if(!c||!c.mobile)return;var m=String(c.mobile),prev=map[m]||{};
-    map[m]={mobile:m,code:c.code||prev.code||"",name:c.name||prev.name||"",
+    map[m]={mobile:m,name:c.name||prev.name||"",
       garage:c.garage||prev.garage||"",address:c.address||prev.address||"",blocked:!!c.blocked,approved:c.approved===true&&!c.removed,removed:!!c.removed,createdAt:c.createdAt||prev.createdAt||null}});
   return Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){
     var pa=a.removed?2:(a.approved===true?1:0),pb=b.removed?2:(b.approved===true?1:0);
     if(pa!==pb)return pa-pb;
-    return String(a.code||"9999").localeCompare(String(b.code||"9999"))||
-      String(a.mobile).localeCompare(String(b.mobile))})}
+    return String(a.mobile).localeCompare(String(b.mobile))})}
 function findCustomer(q){q=String(q==null?"":q).trim();if(!q)return null;
   var list=knownCustomers(),digits=q.replace(/\D/g,""),i;
-  if(digits&&digits.length<=4){var code=("0000"+digits).slice(-4);
-    for(i=0;i<list.length;i++)if(list[i].code===code)return list[i]}
   var mob=digits.length>10?digits.slice(-10):digits;
   if(mob)for(i=0;i<list.length;i++)if(String(list[i].mobile)===mob)return list[i];
   var low=q.toLowerCase();
@@ -1786,17 +1730,17 @@ function showCustomer(mobile){var list=knownCustomers(),c=null,i;
   var mine=orders.filter(function(o){return o.customer&&String(o.customer.mobile)===String(c.mobile)})
     .slice().reverse();
   var total=mine.reduce(function(s,o){return s+(Number(o.total)||0)},0);
-  box.innerHTML='<div class="order"><h2>'+esc(c.code||"—")+"</h2>"+
+  box.innerHTML='<div class="order"><h2>'+esc(c.name||c.garage||c.mobile)+"</h2>"+
     '<div class="line"><span>Name:</span><b>'+esc(c.name||"—")+"</b></div>"+
     '<div class="line"><span>Garage Name:</span><b>'+esc(c.garage||"—")+"</b></div>"+
     '<div class="line"><span>Number:</span><b>'+esc(c.mobile)+"</b></div>"+
     (custRequestLabel(c)?'<div class="line"><span>🕐 વિનંતી (Request)</span><b>'+esc(custRequestLabel(c))+"</b></div>":"")+
     '<div class="line"><span>સરનામું (Address)</span><b>'+esc(c.address||"—")+"</b></div>"+
     '<div class="line"><span>સ્થિતિ (Status)</span><b>'+(c.removed?"🗑 રિમૂવ (Removed)":c.blocked?"⛔ બ્લોક (Blocked)":"✅ ચાલુ (Active)")+"</b></div>"+
-    '<div class="line"><span>કન્ફર્મ (Confirmation)</span><b>'+(c.removed?"🗑 Removed — કોડ સાચવેલો છે (Code Reserved)":c.approved===true?"✅ Confirmed":"⏳ કન્ફર્મ બાકી (Pending)")+"</b></div>"+
+    '<div class="line"><span>કન્ફર્મ (Confirmation)</span><b>'+(c.removed?"🗑 રિમૂવ (Removed)":c.approved===true?"✅ Confirmed":"⏳ કન્ફર્મ બાકી (Pending)")+"</b></div>"+
     '<div class="line total"><span>કુલ ઓર્ડર (Total Orders): '+mine.length+
       '</span><b>'+money(total)+"</b></div>"+
-    (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">'+(c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again — Same Code "+esc(c.code||"")+")":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+
+    (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">'+(c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again)":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+
     (c.removed?"":'<button class="btn '+(c.blocked?"":"white")+'" onclick="toggleBlock(\''+esc(c.mobile)+'\')">'+
       (c.blocked?"✅ બ્લોક ખોલો (Unblock Customer)":"⛔ ગ્રાહક બ્લોક કરો (Block Customer)")+"</button>"+
     '<button class="btn white" onclick="removeCustomer(\''+esc(c.mobile)+'\',this)">🗑 ગ્રાહક રિમૂવ કરો (Remove Customer)</button>')+"</div>"+
@@ -1808,8 +1752,7 @@ function updatePendingBadge(){var n=knownCustomers().filter(function(c){return c
   if(b)b.innerHTML=n?'<br><span class="pendingbadge">⏳ '+n+' કન્ફર્મ બાકી (Pending)</span>':""}
 function custRowHtml(c){
   return '<div><button class="custrow" onclick="showCustomer(\''+esc(c.mobile)+'\')">'+
-    "<b>"+esc(c.code||"—")+"</b><br>"+
-    "Name: "+esc(c.name||"—")+"<br>"+
+    "<b>"+esc(c.name||"—")+"</b><br>"+
     "Garage Name: "+esc(c.garage||"—")+"<br>"+
     "Number: "+esc(c.mobile)+"<br>"+
     (custRequestLabel(c)?"🕐 વિનંતી (Request): "+esc(custRequestLabel(c))+"<br>":"")+
@@ -1818,7 +1761,7 @@ function custRowHtml(c){
       '<span class="pendingbadge">⏳ કન્ફર્મ બાકી (Pending)</span>')+
     (c.blocked&&!c.removed?"<br>⛔ બ્લોક (Blocked)":"")+"</button>"+
     (c.approved===true?"":'<button class="btn" onclick="confirmCustomer(\''+esc(c.mobile)+'\')">'+
-      (c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again — Same Code "+esc(c.code||"")+")":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+"</div>"}
+      (c.removed?"✅ ફરી કન્ફર્મ કરો (Confirm Again)":"✅ કન્ફર્મ કરો (Confirm Customer)")+"</button>")+"</div>"}
 function renderCustomers(){var list=knownCustomers(),el=document.getElementById("custList");
   updatePendingBadge();
   if(!el)return;
@@ -1827,7 +1770,7 @@ function renderCustomers(){var list=knownCustomers(),el=document.getElementById(
   el.innerHTML=(active.length?active.map(custRowHtml).join("")
       :'<div class="empty">હજુ કોઈ ગ્રાહક નથી (No customers yet)</div>')+
     (removed.length?'<h3 style="margin:16px 0 4px">🗑 રિમૂવ કરેલા ગ્રાહક (Removed Customers)</h3>'+
-      '<div class="hint">કોડ તે જ નંબર માટે સાચવેલો છે. ફરી કન્ફર્મ કરો તો જૂનો જ કોડ પાછો મળશે.<br>(Code stays reserved for that number. Confirm again to restore the same code.)</div>'+
+      '<div class="hint">ફરી કન્ફર્મ કરો તો ગ્રાહક ફરી ચાલુ થશે અને રેટ ખુલશે.<br>(Confirm again to reactivate the customer and open rates.)</div>'+
       removed.map(custRowHtml).join(""):"")}
 function renderAdmin(){if(!adminOK)return;
   updatePinSettingsUI();
@@ -2049,7 +1992,8 @@ function refreshOrders(){var map={};
     .sort(function(a,b){return new Date(a.date)-new Date(b.date)})}
 function docToOrder(doc){var d=doc.data()||{};
   var date=d.date||(d.createdAt&&d.createdAt.toDate?d.createdAt.toDate().toISOString():(d.dateStr||new Date().toISOString()));
-  var cust=d.customer||{code:d.code||"",name:d.name||"",garage:d.garage||"",mobile:d.mobile||"",address:d.address||""};
+  var cust=d.customer||{name:d.name||"",garage:d.garage||"",mobile:d.mobile||"",address:d.address||""};
+  delete cust.code;
   if(!cust.mobile&&d.mobile)cust.mobile=d.mobile;
   return{id:doc.id,date:date,customer:cust,items:d.items||[],subtotal:Number(d.subtotal)||0,
     delivery:Number(d.delivery)||0,total:Number(d.total)||0,payment:payLabel(d.payment),
@@ -2059,9 +2003,9 @@ function dateStrOf(d){var m=("0"+(d.getMonth()+1)).slice(-2),day=("0"+d.getDate(
   return d.getFullYear()+"-"+m+"-"+day}
 function writeOrderRemote(order){if(!fbDb||!order)return;
   var c=order.customer||{},now=new Date(order.date);
-  var payload={id:order.id,code:c.code||"",name:c.name||"",garage:c.garage||"",
+  var payload={id:order.id,name:c.name||"",garage:c.garage||"",
     mobile:String(c.mobile||""),address:c.address||"",location:order.location||"",
-    customer:{code:c.code||"",name:c.name||"",garage:c.garage||"",mobile:String(c.mobile||""),address:c.address||""},
+    customer:{name:c.name||"",garage:c.garage||"",mobile:String(c.mobile||""),address:c.address||""},
     items:order.items,subtotal:order.subtotal,delivery:order.delivery,total:order.total,
     payment:order.payment,status:order.status,shopNote:order.shopNote||"",date:order.date,dateStr:dateStrOf(now),
     todayNo:Number(order.todayNo)>0?Number(order.todayNo):null,todayNoPending:!!order.todayNoPending};
@@ -2152,15 +2096,15 @@ function startAdminListeners(){if(!fbDb||!adminOK)return;
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
   },function(){})}
-function confirmCustomer(mobile){doConfirmCustomer(mobile)} /* Owner 2026-12-27: no code/PIN on customer confirm; PIN stays for batch saves, block/remove etc. */
+function confirmCustomer(mobile){doConfirmCustomer(mobile)} /* Owner 2026-12-27: no PIN on customer confirm; PIN stays for batch saves, block/remove etc. */
 function doConfirmCustomer(mobile){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
-  remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
+  remoteCustomers.push({mobile:String(mobile),name:c.name||"",garage:c.garage||"",
     address:c.address||"",blocked:!!c.blocked,approved:true,removed:false,createdAt:c.createdAt||null});
   if(fbDb)fbDb.collection("customers").doc(String(mobile)).set({mobile:String(mobile),
-    code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",approved:true,removed:false,
+    name:c.name||"",garage:c.garage||"",address:c.address||"",approved:true,removed:false,
     updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
   renderCustomers();if(currentCustMobile)showCustomer(mobile)}
 function toggleBlock(mobile){requireAdminPin("ગ્રાહક બ્લોક/ખોલો (Block/Unblock)",function(){doToggleBlock(mobile)})}
@@ -2168,10 +2112,10 @@ function doToggleBlock(mobile){var list=knownCustomers(),c=null,i;
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===String(mobile))c=list[i];
   if(!c)return;var nb=!c.blocked;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==String(mobile)});
-  remoteCustomers.push({mobile:String(mobile),code:c.code||"",name:c.name||"",garage:c.garage||"",
+  remoteCustomers.push({mobile:String(mobile),name:c.name||"",garage:c.garage||"",
     address:c.address||"",blocked:nb,approved:c.approved===true,removed:!!c.removed,createdAt:c.createdAt||null});
   if(fbDb)fbDb.collection("customers").doc(String(mobile)).set({mobile:String(mobile),
-    code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",blocked:nb},
+    name:c.name||"",garage:c.garage||"",address:c.address||"",blocked:nb},
     {merge:true}).catch(function(){});
   renderCustomers();showCustomer(mobile)}
 var removeCustArm={};
@@ -2190,51 +2134,37 @@ function doRemoveCustomer(mobile){
   for(i=0;i<list.length;i++)if(String(list[i].mobile)===mobile)c=list[i];
   if(!c)return;
   remoteCustomers=remoteCustomers.filter(function(x){return String(x.mobile)!==mobile});
-  remoteCustomers.push({mobile:mobile,code:c.code||"",name:c.name||"",garage:c.garage||"",
+  remoteCustomers.push({mobile:mobile,name:c.name||"",garage:c.garage||"",
     address:c.address||"",blocked:!!c.blocked,approved:false,removed:true,createdAt:c.createdAt||null});
   if(fbDb)fbDb.collection("customers").doc(mobile).set({mobile:mobile,
-    code:c.code||"",name:c.name||"",garage:c.garage||"",address:c.address||"",
+    name:c.name||"",garage:c.garage||"",address:c.address||"",
     removed:true,approved:false,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
   if(customer&&String(customer.mobile)===mobile)setCustomerApproval(mobile,false);
   renderCustomers();showCustomer(mobile)}
 var customerRepairing={};
-function applyCustomerCode(mobile,code){if(!code)return;
-  codes[mobile]=code;save("rkm_codes",codes);
-  if(customer&&String(customer.mobile)===mobile&&customer.code!==code){
-    customer.code=code;persistCustomer(customer)}
-  renderCustomer();refreshProfileIfOpen()}
 /* Auto-repair: saved details but customers/{mobile} missing (e.g. test-data
-   wipe) -> recreate pending doc with a fresh counter code, atomically, so
-   the owner sees the customer in Admin pending. Existing doc never
-   overwritten (approved/blocked/removed/code preserved). */
+   wipe) -> recreate pending doc so the owner sees the customer in Admin
+   pending. Existing doc never overwritten (approved/blocked/removed
+   preserved). No customer code system (removed 2026-12-28). */
 function ensureCustomerDoc(c){if(!fbDb||!c||!c.mobile)return;
   var mobile=String(c.mobile);
   if(customerRepairing[mobile])return;
   customerRepairing[mobile]=true;
   var ref=fbDb.collection("customers").doc(mobile);
-  var counterRef=fbDb.collection("counters").doc("customerCode");
-  fbDb.runTransaction(function(tx){return tx.get(ref).then(function(doc){
-    if(doc.exists)return{exists:true,data:doc.data()||{}};
-    return tx.get(counterRef).then(function(snap){
-      var n=((snap.exists&&snap.data().value)||0)+1;
-      var code=("000"+n).slice(-4);if(n>9999)code=String(n);
-      tx.set(counterRef,{value:n},{merge:true});
-      var createdAtVal;try{createdAtVal=firebase.firestore.FieldValue.serverTimestamp()}
-      catch(e){createdAtVal=new Date().toISOString()}
-      tx.set(ref,{mobile:mobile,code:code,name:c.name,garage:c.garage,address:c.address,
-        blocked:false,approved:false,removed:false,createdAt:createdAtVal,
-        updatedAt:new Date().toISOString()});
-      return{created:true,code:code}})})})
-  .then(function(res){delete customerRepairing[mobile];
-    if(res&&res.exists){var d=res.data||{};
-      applyCustomerCode(mobile,d.code||codes[mobile]);
+  ref.get().then(function(doc){
+    delete customerRepairing[mobile];
+    if(doc.exists){var d=doc.data()||{};
       setBlockedUI(!!d.blocked);setCustomerApproval(mobile,d.approved===true&&!d.removed);
-      ref.set({mobile:mobile,code:d.code||codes[mobile]||"",name:c.name,garage:c.garage,
+      ref.set({mobile:mobile,name:c.name,garage:c.garage,
         address:c.address,updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
       return}
-    if(res&&res.created){applyCustomerCode(mobile,res.code);
-      setBlockedUI(false);setCustomerApproval(mobile,false)}})
-  .catch(function(){delete customerRepairing[mobile];markFbUnavailable()})}
+    var createdAtVal;try{createdAtVal=firebase.firestore.FieldValue.serverTimestamp()}
+    catch(e){createdAtVal=new Date().toISOString()}
+    ref.set({mobile:mobile,name:c.name,garage:c.garage,address:c.address,
+      blocked:false,approved:false,removed:false,createdAt:createdAtVal,
+      updatedAt:new Date().toISOString()}).then(function(){
+      setBlockedUI(false);setCustomerApproval(mobile,false)}).catch(function(){});
+  }).catch(function(){delete customerRepairing[mobile];markFbUnavailable()})}
 function afterCustomerAuth(c){var mobile=String(c.mobile);
   startMyOrders(mobile);
   if(unsubCustDoc){unsubCustDoc();unsubCustDoc=null}
@@ -2244,7 +2174,6 @@ function afterCustomerAuth(c){var mobile=String(c.mobile);
       ensureCustomerDoc(c);return}
     var d=doc.data()||{};setBlockedUI(!!d.blocked);
     setCustomerApproval(mobile,d.approved===true&&!d.removed);
-    applyCustomerCode(mobile,d.code);
   },function(){markFbUnavailable()});
   ensureCustomerDoc(c)}
 function syncCustomer(c){if(!c||!c.mobile)return;
