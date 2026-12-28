@@ -2,7 +2,7 @@
    Navigation (index.html): network-first so updates reach users fast,
    cache fallback when offline.
    Other same-origin GETs: cache-first, refreshed in background. */
-var CACHE = "rkm-v4";
+var CACHE = "rkm-v5";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -59,4 +59,24 @@ self.addEventListener("fetch", function (e) {
       return hit || network;
     })
   );
+});
+
+/* Push notifications (ready for web-push/FCM payloads) */
+self.addEventListener("push", function (e) {
+  var title = "Radha Krishna Motors", body = "Navo order / customer request";
+  try {
+    var d = e.data ? e.data.json() : {};
+    title = d.title || (d.notification && d.notification.title) || title;
+    body = d.body || d.message || (d.notification && d.notification.body) || body;
+  } catch (err) { try { body = e.data.text() || body; } catch (e2) {} }
+  e.waitUntil(self.registration.showNotification(title, {body: body, icon: "icon-192.png"}));
+});
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({type: "window", includeUncontrolled: true}).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      if ("focus" in list[i]) return list[i].focus();
+    }
+    return clients.openWindow("./?admin=1");
+  }));
 });

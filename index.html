@@ -55,20 +55,21 @@ header p{font-size:13px;opacity:.95}
 .backbtn{display:block;width:100%;background:var(--red);color:#111;border:2px solid var(--darkred);border-radius:13px;padding:15px;font-size:17px;font-weight:800;font-family:inherit;margin:8px 0 2px;cursor:pointer;scroll-margin-top:88px}
 #viewTabs{scroll-margin-top:88px}
 @media(min-width:760px){.grid{grid-template-columns:repeat(4,1fr)}.banner{min-width:32%}}
-.card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.06);display:flex;flex-direction:column}
-.card img{width:92px;height:92px;aspect-ratio:1/1;object-fit:cover;background:#f4f4f4;margin:6px auto 0;border-radius:10px;display:block}
-.card .noimg{width:92px;height:92px;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:40px;background:#f4f4f4;margin:7px auto 0;border-radius:10px}
-.card .in{padding:6px 8px 8px;display:flex;flex-direction:column;gap:2px;flex:1}
-.card .pname{font-size:13px;line-height:1.25}
-.card .meta{font-size:13px;line-height:1.25}
-.card .price{font-size:16px;line-height:1.25}
-.card .price small{font-size:11px}
-.card .callrate{font-size:13px}
-.card .minq{font-size:11px}
-.card .var{padding:3px 7px;font-size:12px}
-.card .add{padding:7px;font-size:13px;border-radius:8px}
-.card .qtyrow{border-radius:8px}
-.card .qtyrow button{width:30px;height:30px;font-size:18px}
+".card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.06);display:flex;flex-direction:column}
+.card img{width:100%;height:150px;object-fit:cover;background:#f4f4f4;display:block}
+.card .noimg{width:100%;height:150px;display:flex;align-items:center;justify-content:center;font-size:64px;background:#f4f4f4}
+.card .in{padding:10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card .pname{font-size:15px;line-height:1.3}
+.card .meta{font-size:15px;line-height:1.35}
+.card .price{font-size:22px;line-height:1.3}
+.card .price small{font-size:12px}
+.card .callrate{font-size:16px}
+.card .minq{font-size:12px}
+.card .var{padding:5px 10px;font-size:13px}
+.card .add{padding:11px;font-size:15px;border-radius:12px}
+.card .qtyrow{border-radius:12px}
+.card .qtyrow button{width:42px;height:42px;font-size:22px}
+.card .qtyrow b{font-size:17px}
 .card .qtyrow b{font-size:14px}
 .pname{font-weight:800;font-size:15px;line-height:1.3}
 .meta{font-size:15px;font-weight:500;color:var(--grey);line-height:1.35}
@@ -551,6 +552,10 @@ body.admin-open{padding-bottom:0}
       <div class="adminsec" id="sec-settings">
         <h2>⚙️ સેટિંગ (Settings)</h2>
         <div class="hint" id="adminWho"></div>
+        <h2 style="margin-top:16px">🔔 Notification (ફોન પર એલર્ટ)</h2>
+        <div class="hint">નવો ગ્રાહક request કે નવો order આવે તો ફોન પર notification મળશે. નીચેનું button દબાવો અને <b>Allow</b> કરો — આ ફોન Admin notification માટે register થઈ જશે. Website app home screen પર install કરેલી હોય તો સૌથી સારું કામ કરશે.<br>(Tap the button and Allow — this phone registers for Admin alerts. Works best with the app installed on the home screen.)</div>
+        <button class="btn" onclick="enableNotifications()">🔔 Notification On Karo</button>
+        <div class="hint" id="notifyStatus"></div>
         <h2 style="margin-top:16px">🔐 Change PIN (બદલાવ માટે PIN)</h2>
         <div class="hint" id="pinStatus"></div>
         <div id="pinOldWrap" style="display:none">
@@ -594,6 +599,7 @@ body.admin-open{padding-bottom:0}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
 "use strict";
 /* NOTE: UPI ID confirmed by owner 2026-12-27: akhilpatel521@ybl (PhonePe QR shown in cart).
@@ -1391,9 +1397,89 @@ function orderText(c,items,sub,del,grand,pay,note,todayNo){var L="━━━━�
     waPad("Delivery",del===0?"FREE":money(del)),waPad("TOTAL ("+payShort+")",money(grand)),"```",L,
     "Payment: "+pay,"Delivery: Aaj / Kal (Today / Tomorrow)");
   return lines.join("\n")}
+
+/* ===== Phone notification for owner (2026-12-28) =====
+   Two layers:
+   1) Local notification: Admin app open/background on owner phone ->
+      live Firestore listeners ring instantly for new pending customer
+      / new order (adminLocalAlerts). Works today, free.
+   2) FCM web push: "Notification On Karo" asks permission and saves
+      this phone's FCM token to meta/adminNotify. Auto-sending push
+      when the app is fully closed needs (a) a Web Push (VAPID) key
+      pair generated in Firebase Console > Project settings > Cloud
+      Messaging, pasted into FCM_VAPID_KEY below, and (b) a sender
+      (Cloud Functions on Blaze plan, or manual send from Firebase
+      Console > Messaging). ntfy.sh was checked and rejected: it
+      blocks publishing from web pages (HTTP 403). */
+var FCM_VAPID_KEY=""; /* <- Firebase Console thi Web Push key pair ahi muko */
+function notifyShop(title,msg){localNotify(title,msg)}
+function localNotify(title,msg){
+  try{if(!("Notification" in window)||Notification.permission!=="granted")return;
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(reg){
+        reg.showNotification(title,{body:msg,icon:"icon-192.png"})}).catch(function(){})}
+    else new Notification(title,{body:msg})}catch(e){}}
+function enableNotifications(){
+  var st=document.getElementById("notifyStatus");
+  function done(msg){if(st)st.innerHTML=msg;
+    localNotify("🔔 Radha Krishna Motors — Test",
+      "Notification chalu chhe! Navo customer ke order aavse to aavu alert malse.")}
+  function register(){
+    if(!FCM_VAPID_KEY||typeof firebase==="undefined"||!firebase.messaging){
+      done("✅ Notification permission mali gayi. Admin app khullu/background ma hoy tyare navo customer/order nu alert tarat malse. App bandh hoy tyare pan push joie to Firebase Console ma Web Push key banavvi padshe — Jadugar ne bolo, e setup kari aapshe.");
+      return}
+    try{
+      var messaging=firebase.messaging();
+      navigator.serviceWorker.ready.then(function(reg){
+        return messaging.getToken({vapidKey:FCM_VAPID_KEY,serviceWorkerRegistration:reg})
+      }).then(function(token){
+        if(token&&fbDb){
+          fbDb.collection("meta").doc("adminNotify").set(
+            {tokens:firebase.firestore.FieldValue.arrayUnion(token),
+             updatedAt:new Date().toISOString()},{merge:true}).catch(function(){});
+          save("rkm_fcm_token",token);
+          done("✅ Aa phone push notification mate register thai gayo.")}
+        else done("⚠️ Token malyu nahi — fari try karo.")
+      }).catch(function(){done("⚠️ Push register thayu nahi — permission Allow chhe ke nahi e check karo.")});
+      messaging.onMessage(function(p){
+        var n=(p&&p.notification)||{};
+        localNotify(n.title||"Radha Krishna Motors",n.body||"Navo alert")});
+    }catch(e){done("✅ Permission mali gayi. Admin khullu hoy tyare alert malse.")}}
+  if(!("Notification" in window)){
+    if(st)st.innerHTML="⚠️ Aa browser ma notification nathi. Website ne home screen par app tarike install kari ne tya thi kholo.";
+    return}
+  if(Notification.permission==="default"){
+    Notification.requestPermission().then(function(p){
+      if(p==="granted")register();
+      else if(st)st.innerHTML="⚠️ Permission Allow karo to j notification aavse."}).catch(register)}
+  else if(Notification.permission==="granted")register();
+  else if(st)st.innerHTML="⚠️ Notification bandh chhe — phone Settings ma jaine aa app/site mate notification Allow karo."}
+/* While Admin is open on the owner phone, ring locally for new
+   pending customers / new orders seen through the live listeners. */
+var knownOrderIds=null,knownPendingMobiles=null;
+function adminLocalAlerts(){
+  if(!adminOK)return;
+  var oids={},pm={};
+  (remoteAll||[]).forEach(function(o){if(o&&o.id)oids[o.id]=o});
+  (remoteCustomers||[]).forEach(function(c){
+    if(c&&c.mobile&&!c.approved&&!c.removed&&!c.blocked)pm[String(c.mobile)]=c});
+  if(knownOrderIds===null){knownOrderIds=oids;knownPendingMobiles=pm;return}
+  Object.keys(oids).forEach(function(id){if(!knownOrderIds[id]){
+    var o=oids[id],c=o.customer||{};
+    localNotify("🛒 Navo Order — "+money(o.total),
+      (c.garage||c.name||"")+" • "+(c.mobile||""))}});
+  Object.keys(pm).forEach(function(m){if(!knownPendingMobiles[m]){
+    var c=pm[m];
+    localNotify("👤 Navo Customer Request",
+      (c.garage||c.name||"")+" • "+m+" — Admin ma Confirm karo")}});
+  knownOrderIds=oids;knownPendingMobiles=pm}
 function finishPlaceOrder(order,c,snap,sub,del,grand,pay,note,link,useLink){
   upsertLocal(order);save("rkm_orders",localOrders);refreshOrders();
   writeOrderRemote(order);
+  if(!adminOK)notifyShop("🛒 Navo Order — "+money(grand),
+    ((c&&c.garage)||(c&&c.name)||"")+" • "+((c&&c.mobile)||"")+
+    (order.todayNo?" • Bill No - "+padBillNo(order.todayNo):"")+
+    " • Payment check karo");
   var msg=orderText(c,snap,sub,del,grand,pay,note,todayNoOf(order));
   cart={};save("rkm_cart",cart);render();renderCart();renderMyOrders();showTab("orders");
   var url="https://wa.me/"+OWNER_WHATSAPP+"?text="+encodeURIComponent(msg);
@@ -2326,12 +2412,13 @@ function startMyOrders(mobile){if(!fbDb)return;
   },function(){})}
 function startAdminListeners(){if(!fbDb||!adminOK)return;
   if(!unsubAdminOrders)unsubAdminOrders=fbDb.collection("orders").onSnapshot(function(snap){
-    remoteAll=snap.docs.map(docToOrder);refreshOrders();
+    remoteAll=snap.docs.map(docToOrder);refreshOrders();adminLocalAlerts();
     if(adminOK){renderAdmin();renderMyOrders();if(currentCustMobile)showCustomer(currentCustMobile)}
   },function(){unsubAdminOrders=null;
     if(adminOK)setTimeout(function(){if(adminOK)startAdminListeners()},3000)});
   if(!unsubAdminCust)unsubAdminCust=fbDb.collection("customers").onSnapshot(function(snap){
     remoteCustomers=snap.docs.map(function(doc){var d=doc.data()||{};d.mobile=d.mobile||doc.id;return d});
+    adminLocalAlerts();
     if(adminOK){renderCustomers();if(currentCustMobile)showCustomer(currentCustMobile)}
   },function(){unsubAdminCust=null;fetchAdminCustomers();
     if(adminOK)setTimeout(function(){if(adminOK)startAdminListeners()},3000)})}
@@ -2487,6 +2574,10 @@ function ensureCustomerDoc(c){if(!fbDb||!c||!c.mobile)return;
   customerRepairing[mobile]=true;
   ensureCustomerDocWithCode(c).then(function(res){
     delete customerRepairing[mobile];
+    if(res&&res.created&&!adminOK)notifyShop("👤 Navo Customer Request",
+      ((c.garage||c.name||"")+" • "+mobile+
+       ((res.data&&res.data.code)?" • Code "+res.data.code:"")+
+       " — Admin ma Confirm karo"));
     var d=(res&&res.data)||{};
     applyCustomerCode(mobile,d.code);saveCustCreated(mobile,d.createdAt);
     if(d.code)bumpCounterToCode(d.code);
@@ -2709,7 +2800,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=92;
+  var APP_VERSION=93;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
