@@ -390,7 +390,7 @@ header{padding-left:72px}
 
     <label>પેમેન્ટ (Payment)</label>
     <div class="radio">
-      <label><input type="radio" name="pay" value="UPI Prepaid" checked onchange="renderCart()"> UPI Prepaid<br><small>પહેલા પેમેન્ટ</small></label>
+      <label id="upiToggle" onclick="toggleUpi(event)" style="cursor:pointer"><input type="radio" name="pay" value="UPI Prepaid" checked style="pointer-events:none"> UPI Prepaid <span id="upiArrow">▲</span><br><small>પહેલા પેમેન્ટ — UPI ID / QR જોવા દબાવો (Tap to see UPI ID / QR)</small></label>
     </div>
     <div id="upiBox"></div>
     <a class="btn green" id="orderBtn" href="#" onclick="return placeOrder(false,this)" style="display:block;text-align:center;text-decoration:none">ઓર્ડર મોકલો (Place Order)</a>
@@ -982,6 +982,25 @@ function renderCartBar(){var n=cartEntries().reduce(function(s,e){return s+e.qty
 function toggleCart(){var el=document.getElementById("cartPanel");el.classList.toggle("open");
   if(el.classList.contains("open")){renderCart();el.scrollIntoView({behavior:"smooth"})}}
 function payMode(){var r=document.querySelector('input[name="pay"]:checked');return r?r.value:"UPI Prepaid"}
+/* Owner 2026-12-28: UPI Prepaid click par UPI ID + QR box khule/band ho, copy button ke saath.
+   Cart khali / approval pending ho tab bhi box dikhe (amount sirf tab jab total ho aur rate khula ho). */
+var upiOpen=true;
+function toggleUpi(ev){if(ev&&ev.target&&ev.target.tagName==="INPUT")return;upiOpen=!upiOpen;renderCart()}
+function copyUpi(btn){var done=function(){if(btn){btn.textContent="✅ કૉપી થઈ ગયું (Copied)";setTimeout(function(){btn.textContent="📋 UPI ID કૉપી કરો (Copy UPI ID)"},2000)}};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(OWNER_UPI).then(done,function(){fallbackCopyUpi(done)})}
+  else fallbackCopyUpi(done)}
+function fallbackCopyUpi(done){var t=document.createElement("textarea");t.value=OWNER_UPI;t.style.position="fixed";t.style.opacity="0";
+  document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(e){}document.body.removeChild(t);done()}
+function renderUpiBox(grand){var ar=document.getElementById("upiArrow");if(ar)ar.textContent=upiOpen?"▲":"▼";
+  if(!upiOpen){document.getElementById("upiBox").innerHTML="";return}
+  var amt=(grand&&grand>0)?'UPI પર <b>'+money(grand)+'</b> મોકલો: ':'UPI ID: ';
+  var payBtn=(grand&&grand>0)?'<a class="btn" href="upi://pay?pa='+OWNER_UPI+'&pn=Radha%20Krishna%20Motors&am='+grand+'&cu=INR">📱 UPI એપથી પેમેન્ટ કરો (Pay via UPI App)</a>':"";
+  document.getElementById("upiBox").innerHTML=
+    '<div class="hint">'+amt+'<b>'+OWNER_UPI+'</b>'+
+    '<button type="button" class="btn white" onclick="copyUpi(this)">📋 UPI ID કૉપી કરો (Copy UPI ID)</button>'+
+    '<img src="'+IMGS.upi+'" alt="UPI QR" style="display:block;margin:10px auto;max-width:260px;width:80%;border-radius:10px">'+
+    payBtn+
+    'પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો. (Send payment screenshot on WhatsApp.)</div>'}
 /* Owner 2026-12-28: sirf UPI Prepaid payment. Purane order ka payment bhi UPI Prepaid dikhe. */
 function payLabel(p){return "UPI Prepaid"}
 var emptyCartArm=false;
@@ -999,7 +1018,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
       '<span class="cright"><span class="cstep"><button disabled>−</button><b>'+e.qty+'</b><button disabled>+</button></span></span></div>'}).join("")
       :'<div class="empty">કાર્ટ ખાલી છે (Cart is empty)</div>';
     document.getElementById("cartSummary").innerHTML=customerBlocked?'<div class="hint"><b>તમારું એકાઉન્ટ અત્યારે બંધ છે. રેટ અને ઓર્ડર બંધ છે.</b><br>(Your account is currently blocked. Rates and ordering are closed.)</div>':(!customer||!customer.mobile)?'<div class="hint"><b>👤 લોગિન કરો (Login)</b><br>રેટ અને ઓર્ડર માટે પહેલા તમારી વિગત ભરો.<br>(Fill your details first for rates and ordering.)</div><button class="btn" onclick="openDetailsForm()">👤 લોગિન (Login)</button>':'<div class="hint"><b>⏳ મંજૂરીની રાહ જુઓ (Wait for Approval)</b><br>તમારું એકાઉન્ટ કન્ફર્મ થયા પછી રેટ અને ઓર્ડર ખુલશે.<br>(Rates and ordering open after shop confirms your account.)</div>';
-    document.getElementById("upiBox").innerHTML="";
+    renderUpiBox(0);
     document.getElementById("addToPrev").innerHTML="";
     renderEmptyCartBtn(es);
     renderCustomer();renderCartBar();return}
@@ -1018,10 +1037,7 @@ function renderCart(){var es=cartEntries(),sub=cartSubtotal(),del=deliveryCharge
     '<div class="line total"><span>ચૂકવવાના (Grand Total)</span><b>'+money(grand)+"</b></div>"+
     (hint?'<div class="hint">'+hint+"</div>":"");
   renderEmptyCartBtn(es);
-  document.getElementById("upiBox").innerHTML=payMode()==="UPI Prepaid"&&grand>0?
-    '<div class="hint">UPI પર <b>'+money(grand)+'</b> મોકલો: <b>'+OWNER_UPI+'</b><br><img src="'+IMGS.upi+'" alt="UPI QR" style="display:block;margin:10px auto;max-width:260px;width:80%;border-radius:10px">'+
-    '<a class="btn" href="upi://pay?pa='+OWNER_UPI+'&pn=Radha%20Krishna%20Motors&am='+grand+'&cu=INR">📱 UPI એપથી પેમેન્ટ કરો (Pay via UPI App)</a>'+
-    'પેમેન્ટ પછી સ્ક્રીનશોટ WhatsApp પર મોકલજો. (Send payment screenshot on WhatsApp.)</div>':"";
+  renderUpiBox(grand);
   var prev=orders.length?orders[orders.length-1]:null,box=document.getElementById("addToPrev");
   if(prev&&(prev.status==="Received"||prev.status==="Order Mila"||prev.status==="Confirm")&&es.length){
     box.innerHTML='<a class="btn white" href="#" style="display:block;text-align:center;text-decoration:none" onclick="return placeOrder(true,this)">➕ પાછલા ઓર્ડર ('+esc(prev.id)+') માં ઉમેરો (Add to Previous Order)</a>'+
