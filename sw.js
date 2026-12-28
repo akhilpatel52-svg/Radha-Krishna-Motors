@@ -2,7 +2,7 @@
    Navigation (index.html): network-first so updates reach users fast,
    cache fallback when offline.
    Other same-origin GETs: cache-first, refreshed in background. */
-var CACHE = "rkm-v3";
+var CACHE = "rkm-v4";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {
@@ -33,7 +33,7 @@ self.addEventListener("fetch", function (e) {
   if (req.mode === "navigate") {
     // Page itself: always try network first (fresh version), cache only as offline fallback.
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req.url, {cache: "no-store", credentials: "same-origin"}).then(function (res) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put("./index.html", copy); });
         return res;
