@@ -134,7 +134,7 @@ function parseAmountPhrase(words){
   }
   return best;
 }
-const FILLER=new Set(['rupiya','rupya','rs','nakho','nakhjo','nakhi','aapo','aapjo','liya','lidhu','lidha','aapya','aapyu','ma','me','na','ke','khata','khate','khatama','ane','and','aur','bhi','pan','chhe','che','hai','tha','karjo','karo','kar','note','not']);
+const FILLER=new Set(['રૂપિયા','રૂપીયા','નાખો','નાખજો','નાખી','આપો','આપજો','લીધા','લીધું','લીધી','ખાતા','ખાતામાં','ખાતે','માં','ના','ની','નું','અને','કરજો','કરો','નોંધ','रुपया','रुपये','रुपए','डालो','डाल','लिया','लिये','दिया','में','के','का','की','और','करदो','नोट','rupiya','rupya','rs','nakho','nakhjo','nakhi','aapo','aapjo','liya','lidhu','lidha','aapya','aapyu','ma','me','na','ke','khata','khate','khatama','ane','and','aur','bhi','pan','chhe','che','hai','tha','karjo','karo','kar','note','not']);
 function cleanItem(words,used){
   return words.filter((w,i)=>!used.has(i)&&!FILLER.has(w.toLowerCase()))
     .join(' ').replace(/\s+/g,' ').trim();
@@ -155,9 +155,20 @@ function parseChunk(chunk){
   return {item,amount:amt.amount,type:isJama?'jama':'udhaar'};
 }
 function titleName(n){return n.charAt(0).toUpperCase()+n.slice(1);}
+function normalizeText(text){
+  let t=' '+text.replace(/\n/g,' ')+' ';
+  t=t.replace(/ખાતામાં|ખાતે|ખાતા\s+માં/g,' ma ');
+  t=t.replace(/के\s+खाते\s+में|खाते\s+में|के\s+खाता\s+में/g,' me ');
+  t=t.replace(/માં(?=[\s,;]|$)/g,' ma');
+  t=t.replace(/में(?=[\s,;]|$)/g,' me');
+  t=t.replace(/(ના|ની|નું)\s+ma\b/g,' ma');
+  t=t.replace(/\s(ભાઈ|બેન|भाई|भैया|बहन)(?=[\s,;])/g,'$1');
+  t=t.replace(/\sઅને\s/g,' ane ').replace(/\sऔर\s/g,' aur ');
+  return t;
+}
 function parseEntry(text,knownNames){
   knownNames=knownNames||[];
-  const src=' '+text.replace(/\n/g,' ')+' ';
+  const src=normalizeText(text);
   // find customer segment starts
   const marks=[];
   const re=/([A-Za-z\u0A80-\u0AFF\u0900-\u097F]+(?:bhai|ben)?)\s+(?:na\s+khata\s+ma|na\s+khatama|ke\s+khate\s+me|ke\s+khata\s+me|ma|me)\b/gi;
@@ -200,6 +211,7 @@ let db=load();
 let view={kind:'home'}; // home | agent | customer(id)
 let lang='gu-IN', recog=null, listening=false, deferredInstall=null;
 let stageGroups=null; // edited staging copy
+let stageSource=''; let interimText='';
 
 function load(){
   try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.customers)return d;}catch(e){}
@@ -281,8 +293,13 @@ function openCustomer(id){view={kind:'customer',id};render();micHintUpdate();}
 
 /* ---------- Staging / Send ---------- */
 const txt=()=>document.getElementById('txt');
+function currentText(){
+  const a=txt().value.trim(), b=(interimText||'').trim();
+  if(b && !a.includes(b)) return (a+' '+b).trim();
+  return a;
+}
 function currentParse(){
-  const text=txt().value.trim();
+  const text=currentText();
   if(!text)return {groups:[]};
   if(view.kind==='customer'){
     const c=custById(view.id);
@@ -298,7 +315,7 @@ function currentParse(){
 function updateStage(){
   const box=document.getElementById('stage');
   if(view.kind==='home'){box.style.display='none';return;}
-  if(!stageGroups)stageGroups=currentParse().groups;
+  if(!stageGroups||stageSource!==currentText()){stageGroups=currentParse().groups;stageSource=currentText();}
   if(!stageGroups.length){box.style.display='none';box.innerHTML='';return;}
   let h='<h3>📝 Judtu hisaab — Send dabavo tyaare j save thase</h3>';
   stageGroups.forEach((g,gi)=>{
@@ -314,20 +331,34 @@ function updateStage(){
   });
   box.innerHTML=h;box.style.display='block';
 }
-function editStage(gi,ii,val){stageGroups[gi].items[ii].amount=Math.max(0,parseInt(val,10)||0);updateStage();}
+function editStage(gi,ii,val){stageGroups[gi].items[ii].amount=Math.max(0,parseInt(val,10)||0);stageSource=currentText();updateStage();}
 function delStage(gi,ii){
   stageGroups[gi].items.splice(ii,1);
-  stageGroups=stageGroups.filter(g=>g.items.length);
+  stageGroups=stageGroups.filter(g=>g.items.length);stageSource=currentText();
   updateStage();
 }
 function cancelStage(){
-  txt().value='';stageGroups=null;stopMic();updateStage();toast('Cancel — kuch save nahi thayu.');
+  txt().value='';interimText='';stageGroups=null;stageSource='';stopMic();updateStage();toast('Cancel — kuch save nahi thayu.');
 }
 function doSend(){
-  if(!stageGroups)stageGroups=currentParse().groups;
-  const groups=(stageGroups||[]).filter(g=>g.items.length);
+  // ALWAYS re-read textbox + interim speech at Send time; never trust stale staging.
+  const spoken=currentText();
+  const fresh=currentParse().groups;
+  let groups=fresh.filter(g=>g.items.length);
+  // keep user's staged edits/deletes only if staging matches current text and has items
+  if(stageGroups&&stageGroups.length&&stageSource===spoken)
+    groups=stageGroups.filter(g=>g.items.length);
   if(!groups.length){
-    toast('⚠️ Haju kai bolayu/lakhayu nathi — pehla bolo ke lakho, pachhi Send dabavo. Naam + item + rakam bolo, jaise "Rameshbhai ma chain spray ekso vees".');
+    if(spoken){
+      const box=document.getElementById('stage');
+      box.innerHTML='<h3>⚠️ Bola/lakha maathi item nahi samjha</h3>'
+        +'<div class="hint" style="font-size:15px;color:#111">Tame bolyu/lakhyu: "'+esc(spoken)+'"</div>'
+        +'<div class="hint" style="margin-top:6px">Naam + item + rakam joie, jaise: "Rameshbhai ma chain spray ekso vees" ke "રમેશભાઈના ખાતામાં ચેન સ્પ્રે એકસો વીસ રૂપિયા". Upar sudhaari ne fari Send dabavo — bola hua gayab nahi thayu.</div>';
+      box.style.display='block';
+      toast('⚠️ Bola hua malyu, pan naam+item+rakam nahi samjha — upar juo.');
+    }else{
+      toast('⚠️ Haju kai bolayu/lakhayu nathi — pehla bolo ke lakho, pachhi Send dabavo.');
+    }
     return;
   }
   let count=0;
@@ -339,13 +370,13 @@ function doSend(){
     });
   });
   save();
-  txt().value='';stageGroups=null;stopMic();
+  txt().value='';interimText='';stageGroups=null;stageSource='';stopMic();
   toast('✅ Save thay gayu — '+count+' entry khata ma gai.');
   render();
 }
-document.addEventListener('input',e=>{
-  if(e.target.id==='txt'){stageGroups=null;updateStage();}
-});
+['input','keyup','change'].forEach(ev=>document.addEventListener(ev,e=>{
+  if(e.target.id==='txt'){interimText='';stageGroups=null;stageSource='';updateStage();}
+}));
 
 /* ---------- Mic ---------- */
 function micHintUpdate(){
@@ -376,7 +407,7 @@ function toggleMic(){
       else inter+=e.results[i][0].transcript;
     }
     if(fin)base+=fin;
-    txt().value=base+inter;stageGroups=null;updateStage();
+    interimText=inter;txt().value=base+inter;stageGroups=null;stageSource='';updateStage();
   };
   recog.onerror=e=>{
     if(e.error==='not-allowed')toast('🎤 Mic permission Allow karo, pachhi fari try karo.');
