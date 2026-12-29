@@ -134,7 +134,7 @@ function parseAmountPhrase(words){
   }
   return best;
 }
-const FILLER=new Set(['રૂપિયા','રૂપીયા','નાખો','નાખજો','નાખી','આપો','આપજો','લીધા','લીધું','લીધી','ખાતા','ખાતામાં','ખાતે','માં','ના','ની','નું','અને','કરજો','કરો','નોંધ','रुपया','रुपये','रुपए','डालो','डाल','लिया','लिये','दिया','में','के','का','की','और','करदो','नोट','rupiya','rupya','rs','nakho','nakhjo','nakhi','aapo','aapjo','liya','lidhu','lidha','aapya','aapyu','ma','me','na','ke','khata','khate','khatama','ane','and','aur','bhi','pan','chhe','che','hai','tha','karjo','karo','kar','note','not','નહીં','નથી','નહિ','नहीं','nahi','nahin','નાખવાના']);
+const FILLER=new Set(['રૂપિયા','રૂપીયા','નાખો','નાખજો','નાખી','આપો','આપજો','લીધા','લીધું','લીધી','ખાતા','ખાતામાં','ખાતે','માં','ના','ની','નું','અને','કરજો','કરો','નોંધ','रुपया','रुपये','रुपए','डालो','डाल','लिया','लिये','दिया','में','के','का','की','और','करदो','नोट','rupiya','rupya','rs','nakho','nakhjo','nakhi','aapo','aapjo','liya','lidhu','lidha','aapya','aapyu','ma','me','na','ke','khata','khate','khatama','ane','and','aur','bhi','pan','chhe','che','hai','tha','karjo','karo','kar','note','not','નહીં','નથી','નહિ','नहीं','nahi','nahin','નાખવાના','તપાસ','તપાસો','ફર્નિયર','ચેક']);
 function cleanItem(words,used){
   return words.filter((w,i)=>!used.has(i)&&!FILLER.has(w.toLowerCase()))
     .join(' ').replace(/\s+/g,' ').trim();
@@ -159,29 +159,57 @@ function amountAt(words,i){
   return total>0?{amount:total,len}:null;
 }
 function parseSequence(body){
+  body=body.replace(/[૦-૯]/g,d=>'૦૧૨૩૪૫૬૭૮૯'.indexOf(d))
+           .replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
   const words=body.trim().replace(/[.!?।]/g,' ').split(/\s+/).filter(Boolean);
-  const items=[];let segStart=0,i=0;
   const isJamaTok=w=>/^(jama|replacement|replace|જમા|जमा)$/i.test(w);
+  const isCurr=w=>/^(રૂપિયા|રૂપીયા|रुपया|रुपये|रुपए|rupiya|rupya|rs|₹)$/i.test(w);
+  const cleanWords=ws=>cleanItem(ws,new Set())
+    .replace(/\b(jama|replacement|replace)\b/gi,'').replace(/જમા|जमा/g,'')
+    .replace(/\s+/g,' ').trim();
+  const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+  // find amount spans
+  const spans=[];let i=0;
   while(i<words.length){
     const a=amountAt(words,i);
-    if(!a){i++;continue;}
-    const seg=words.slice(segStart,i);
-    let end=i+a.len,isJama=seg.some(isJamaTok);
-    // lookahead: "paanch hazaar jama" / "180 rupiya replacement na jama"
-    let j=end;
-    while(j<words.length&&FILLER.has(words[j].toLowerCase())&&!isJamaTok(words[j]))j++;
-    if(j<words.length&&isJamaTok(words[j])){
-      isJama=true;end=j+1;
-      while(end<words.length&&(FILLER.has(words[end].toLowerCase())||isJamaTok(words[end])))end++;
-    }
-    let item=cleanItem(seg,new Set())
-      .replace(/\b(jama|replacement|replace)\b/gi,'').replace(/જમા|जमा/g,'')
-      .replace(/\s+/g,' ').trim();
-    if(!item)item=isJama?(/replacement|replace/i.test(seg.join(' '))||/replacement|replace/i.test(words.slice(i,end).join(' '))?'Replacement jama':'Jama'):'Item';
-    item=item.charAt(0).toUpperCase()+item.slice(1);
-    items.push({item,amount:a.amount,type:isJama?'jama':'udhaar'});
-    i=end;segStart=i;
+    if(a){spans.push({start:i,end:i+a.len,amount:a.amount});i+=a.len;}
+    else i++;
   }
+  if(!spans.length)return [];
+  const first=spans[0];
+  const preFirst=cleanWords(words.slice(0,first.start));
+  const postFirstEnd=spans.length>1?spans[1].start:words.length;
+  const postFirst=cleanWords(words.slice(first.end,postFirstEnd));
+  // Amount-first dictation: "70 રૂપિયા પ્લગ ચેમ્પિયન 670 રૂપિયા બુલેટ ૮૦ રૂપિયા..."
+  const amountFirst=!preFirst&&words[first.end]&&isCurr(words[first.end])&&!!postFirst;
+  const items=[];
+  if(amountFirst){
+    spans.forEach((sp,idx)=>{
+      const segEnd=idx+1<spans.length?spans[idx+1].start:words.length;
+      const seg=words.slice(sp.end,segEnd);
+      const isJama=seg.some(isJamaTok);
+      let item=cleanWords(seg);
+      if(!item)item=isJama?(/replacement|replace/i.test(seg.join(' '))?'Replacement jama':'Jama'):'Item';
+      items.push({item:cap(item),amount:sp.amount,type:isJama?'jama':'udhaar'});
+    });
+    return items;
+  }
+  // Item-first: "chain spray ekso vees, mirror 450, paanch hazaar jama"
+  let segStart=0;
+  spans.forEach(sp=>{
+    const seg=words.slice(segStart,sp.start);
+    let isJama=seg.some(isJamaTok);
+    let end=sp.end,j=end;
+    while(j<words.length&&(FILLER.has(words[j].toLowerCase())||isJamaTok(words[j]))){
+      if(isJamaTok(words[j]))isJama=true;
+      j++;
+    }
+    if(words.slice(sp.end,j).some(isJamaTok))end=j;
+    let item=cleanWords(seg);
+    if(!item)item=isJama?(/replacement|replace/i.test(seg.join(' ')+' '+words.slice(sp.end,end).join(' '))?'Replacement jama':'Jama'):'Item';
+    items.push({item:cap(item),amount:sp.amount,type:isJama?'jama':'udhaar'});
+    segStart=end;
+  });
   return items;
 }
 function parseChunk(chunk){
@@ -193,8 +221,8 @@ function normalizeText(text){
   let t=' '+text.replace(/\n/g,' ')+' ';
   t=t.replace(/[૦-૯]/g,d=>'૦૧૨૩૪૫૬૭૮૯'.indexOf(d));
   t=t.replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
-  t=t.replace(/ખાતામાં|ખાતે|ખાતા\s+માં/g,' ma ');
-  t=t.replace(/के\s+खाते\s+में|खाते\s+में|के\s+खाता\s+में/g,' me ');
+  t=t.replace(/ખાતામાં|ખાતે|ખાતા\s+માં|ખાતુ|ખાતું|ખાતા(?=[\s,;]|$)/g,' ma ');
+  t=t.replace(/के\s+खाते\s+में|खाते\s+में|के\s+खाता\s+में|खाता(?=[\s,;]|$)/g,' me ');
   t=t.replace(/માં(?=[\s,;]|$)/g,' ma');
   t=t.replace(/में(?=[\s,;]|$)/g,' me');
   t=t.replace(/(ના|ની|નું)\s+ma\b/g,' ma');
@@ -238,7 +266,25 @@ function parseEntry(text,knownNames){
       });
     });
   }
-  if(!marks.length)return {groups:[],order:[]};
+  if(!marks.length){
+    // Amounts/items but no customer name: NEVER dead-end — stage under "Customer chuno"
+    const items=[];
+    src.split(/[,;]/).forEach(c=>parseSequence(c).forEach(p=>items.push(p)));
+    if(items.length)return {groups:[{name:'Customer chuno',items,needsCustomer:true}],order:['Customer chuno']};
+    return {groups:[],order:[]};
+  }
+  const distinct=[...new Set(marks.map(mk=>mk.name.toLowerCase()))];
+  if(distinct.length===1){
+    // One name anywhere (start/middle/end) applies to all items in the entry
+    let body=src;
+    [...marks].sort((a,b)=>b.start-a.start).forEach(mk=>{
+      body=body.slice(0,mk.start)+' '+body.slice(mk.end);
+    });
+    addGroup(marks[0].name,body);
+    return {groups:order.map(n=>({name:n,items:groups[n]})),order};
+  }
+  const pre=src.slice(0,marks[0].start);
+  if(pre.trim())addGroup(marks[0].name,pre);
   for(let i=0;i<marks.length;i++){
     const body=src.slice(marks[i].end, i+1<marks.length?marks[i+1].start:src.length);
     addGroup(marks[i].name,body);
@@ -362,7 +408,16 @@ function updateStage(){
   let h='<h3>📝 Judtu hisaab — Send dabavo tyaare j save thase</h3>';
   stageGroups.forEach((g,gi)=>{
     let tot=0;
-    h+='<div class="stagecust">'+esc(g.name)+'</div>';
+    if(g.needsCustomer){
+      h+='<div class="stagecust">👤 Customer chuno</div>';
+      h+='<select onchange="pickStageCustomer('+gi+',this.value)" style="width:100%;font-size:16px;padding:10px;border:1px solid #1da851;border-radius:10px;margin:4px 0">'
+        +'<option value="">— Customer pasand karo —</option>'
+        +db.customers.map(c=>'<option '+(g.pickedName===c.name?'selected ':'')+'value="'+esc(c.name)+'">'+esc(c.name)+'</option>').join('')
+        +'</select>';
+      h+='<input placeholder="Ke navo customer naam lakho" value="'+esc(g.newName||'')+'" onchange="newStageCustomer('+gi+',this.value)" style="width:100%;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:10px;margin:4px 0">';
+    }else{
+      h+='<div class="stagecust">'+esc(g.name)+'</div>';
+    }
     g.items.forEach((it,ii)=>{
       tot+=it.type==='jama'?-it.amount:it.amount;
       h+='<div class="stageitem"><span class="it">'+(it.type==='jama'?'✅ ':'')+esc(it.item)+'</span>'
@@ -378,6 +433,12 @@ function delStage(gi,ii){
   stageGroups[gi].items.splice(ii,1);
   stageGroups=stageGroups.filter(g=>g.items.length);stageSource=currentText();
   updateStage();
+}
+function pickStageCustomer(gi,val){
+  stageGroups[gi].pickedName=val;if(val)stageGroups[gi].newName='';stageSource=currentText();
+}
+function newStageCustomer(gi,val){
+  stageGroups[gi].newName=val.trim();if(val.trim())stageGroups[gi].pickedName='';stageSource=currentText();
 }
 function cancelStage(){
   txt().value='';interimText='';stageGroups=null;stageSource='';stopMic();updateStage();toast('Cancel — kuch save nahi thayu.');
@@ -402,6 +463,17 @@ function doSend(){
       toast('⚠️ Haju kai bolayu/lakhayu nathi — pehla bolo ke lakho, pachhi Send dabavo.');
     }
     return;
+  }
+  for(const g of groups){
+    if(g.needsCustomer){
+      const nm=(g.newName||g.pickedName||'').trim();
+      if(!nm){
+        updateStage();
+        toast('👤 Pehla customer chuno ke navo naam lakho, pachhi Send dabavo.');
+        return;
+      }
+      g.name=titleName(nm);delete g.needsCustomer;
+    }
   }
   let count=0;
   groups.forEach(g=>{
