@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1da851">
+<title>Khata Agent — Radha Krishna Motors</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#fff;color:#111}
+header{background:#075e54;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0;flex:1}
+.back{background:none;border:none;color:#fff;font-size:26px;padding:0 4px;cursor:pointer;display:none}
+.wrap{max-width:640px;margin:0 auto;padding:12px 12px 110px}
+.install{width:100%;background:#8fd694;border:2px solid #1da851;color:#000;font-weight:800;font-size:18px;border-radius:14px;padding:14px;margin:4px 0 12px;cursor:pointer}
+.chatrow{display:flex;gap:12px;align-items:center;padding:13px 8px;border-bottom:1px solid #e6e6e6;cursor:pointer;background:#fff}
+.avatar{width:52px;height:52px;border-radius:50%;background:#8fd694;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;flex:none}
+.avatar.agent{background:#1da851;color:#fff}
+.chatrow .mid{flex:1;min-width:0}
+.chatrow .name{font-weight:800;font-size:17px}
+.chatrow .sub{color:#555;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{background:#1da851;color:#fff;font-weight:800;border-radius:999px;padding:4px 10px;font-size:14px;flex:none}
+.badge.zero{background:#eee;color:#555}
+.addbtn{width:100%;margin-top:14px;background:#fff;border:2px dashed #1da851;color:#075e54;font-weight:800;font-size:17px;border-radius:14px;padding:14px;cursor:pointer}
+.tools{display:flex;gap:8px;margin-top:10px}
+.tools button{flex:1;background:#f2f2f2;border:1px solid #ccc;border-radius:10px;padding:10px;font-weight:700;cursor:pointer}
+.msg{max-width:86%;padding:10px 12px;border-radius:14px;margin:8px 0;font-size:16px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg.me{background:#dcf8c6;margin-left:auto}
+.msg.them{background:#f1f1f1}
+.msg .time{display:block;text-align:right;font-size:11px;color:#666;margin-top:4px}
+.summary{display:flex;gap:8px;margin:10px 0}
+.summary div{flex:1;background:#eaf7ec;border:1px solid #8fd694;border-radius:12px;padding:10px;text-align:center}
+.summary b{display:block;font-size:18px}
+.summary span{font-size:12px;color:#444}
+.hisaabbtn{width:100%;background:#1da851;color:#fff;border:none;font-weight:800;font-size:17px;border-radius:14px;padding:14px;cursor:pointer}
+.inputbar{position:fixed;left:0;right:0;bottom:0;background:#f0f0f0;padding:10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));z-index:30;display:none}
+.inputbar .inner{max-width:640px;margin:0 auto}
+#stage{background:#fff;border:2px solid #8fd694;border-radius:14px;padding:10px;margin-bottom:8px;display:none;max-height:38vh;overflow:auto}
+#stage h3{margin:0 0 6px;font-size:15px}
+.stagecust{font-weight:800;margin-top:8px}
+.stageitem{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px dashed #ddd}
+.stageitem .it{flex:1}
+.stageitem input{width:84px;font-size:16px;padding:6px;border:1px solid #bbb;border-radius:8px;text-align:right}
+.del{background:#fff;border:1px solid #d33;color:#d33;border-radius:8px;padding:6px 9px;font-weight:800;cursor:pointer}
+.row{display:flex;gap:8px;align-items:flex-end}
+#txt{flex:1;font-size:17px;padding:12px;border:1px solid #bbb;border-radius:22px;resize:none;max-height:110px;font-family:inherit}
+.mic{width:54px;height:54px;border-radius:50%;border:none;background:#075e54;color:#fff;font-size:24px;flex:none;cursor:pointer}
+.mic.on{background:#d33;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.send{height:54px;border:none;border-radius:27px;background:#1da851;color:#fff;font-weight:800;font-size:17px;padding:0 20px;flex:none;cursor:pointer}
+.cancel{height:54px;border:2px solid #d33;border-radius:27px;background:#fff;color:#d33;font-weight:800;padding:0 14px;flex:none;cursor:pointer}
+.langrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.langrow button{border:1px solid #1da851;background:#fff;border-radius:999px;padding:6px 14px;font-weight:800;cursor:pointer}
+.langrow button.on{background:#1da851;color:#fff}
+.hint{font-size:13px;color:#555}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:60;display:none;max-width:92vw;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:640px;border-radius:20px 20px 0 0;padding:18px;max-height:88vh;overflow:auto}
+.sheet h2{margin:0 0 12px}
+.sheet label{font-weight:700;display:block;margin-top:10px}
+.sheet input{width:100%;font-size:17px;padding:12px;border:1px solid #bbb;border-radius:10px;margin-top:4px}
+.sheet .big{width:100%;margin-top:16px;background:#1da851;color:#fff;border:none;font-weight:800;font-size:17px;border-radius:14px;padding:14px;cursor:pointer}
+.sheet .ghost{width:100%;margin-top:8px;background:#fff;border:1px solid #bbb;font-weight:700;border-radius:14px;padding:12px;cursor:pointer}
+pre.hisaab{background:#f7f7f7;border:1px solid #ddd;border-radius:12px;padding:12px;white-space:pre-wrap;font-family:inherit;font-size:15px}
+.empty{text-align:center;color:#666;padding:34px 12px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <button class="back" id="backBtn" onclick="goHome()">←</button>
+  <h1 id="title">📒 Khata Agent</h1>
+</header>
+
+<div class="wrap" id="view"></div>
+<div id="toast"></div>
+
+<div class="inputbar" id="inputbar">
+  <div class="inner">
+    <div id="stage"></div>
+    <div class="langrow" id="langrow">
+      <button id="langGu" class="on" onclick="setLang('gu-IN')">ગુજરાતી</button>
+      <button id="langHi" onclick="setLang('hi-IN')">हिंदी</button>
+      <span class="hint" id="micHint"></span>
+    </div>
+    <div class="row">
+      <button class="mic" id="micBtn" onclick="toggleMic()">🎤</button>
+      <textarea id="txt" rows="1" placeholder="Bolo ya likho… Rameshbhai ma chain spray ekso vees"></textarea>
+      <button class="cancel" onclick="cancelStage()">✕</button>
+      <button class="send" id="sendBtn" onclick="doSend()">➤ Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<input type="file" id="importFile" accept="application/json" style="display:none">
+
+<script>
+/*PARSER START*/
+const NUMWORDS={
+ ek:1,be:2,tran:3,char:4,paanch:5,panch:5,chhe:6,saat:7,aath:8,nav:9,das:10,
+ agees:11,agyaras:11,baar:12,ter:13,chaud:14,pandar:15,sol:16,sattar:17,adhaar:18,ognis:19,
+ vees:20,vis:20,ekvees:21,baavees:22,trees:30,tris:30,chaalis:40,chaalees:40,pachaas:50,
+ saath:60,sitter:70,ensi:80,nevun:90,so:100,ekso:100,baso:200,transo:300,charso:400,
+ paanchso:500,chhaso:600,saatso:700,aathso:800,navso:900,hazaar:1000,hajar:1000,lakh:100000,
+ // Hindi
+ do:2,teen:3,chaar:4,chheh:6,saathh:60,sattar2:70,assi:80,nabbe:90,sau:100,doosau:200,teensau:300,
+ // Gujarati script
+ "એક":1,"બે":2,"ત્રણ":3,"ચાર":4,"પાંચ":5,"છ":6,"સાત":7,"આઠ":8,"નવ":9,"દસ":10,
+ "વીસ":20,"ત્રીસ":30,"ચાલીસ":40,"પચાસ":50,"સાઠ":60,"સિત્તેર":70,"એંસી":80,"નેવું":90,
+ "સો":100,"એકસો":100,"બસો":200,"ત્રણસો":300,"ચારસો":400,"પાંચસો":500,"હજાર":1000,"લાખ":100000,
+ // Devanagari
+ "एक":1,"दो":2,"तीन":3,"चार":4,"पाँच":5,"पांच":5,"छह":6,"सात":7,"आठ":8,"नौ":9,"दस":10,
+ "बीस":20,"तीस":30,"चालीस":40,"पचास":50,"साठ":60,"सत्तर":70,"अस्सी":80,"नब्बे":90,
+ "सौ":100,"एकसौ":100,"दोसौ":200,"हजार":1000,"हज़ार":1000
+};
+function parseAmountPhrase(words){
+  // words: array of tokens; returns {amount, used:Set of indices} for best number phrase, or null
+  let best=null;
+  for(let i=0;i<words.length;i++){
+    const w=words[i].toLowerCase().replace(/[₹,]/g,'');
+    let val=null,used=[];
+    if(/^\d+$/.test(w)){val=parseInt(w,10);used=[i];}
+    else if(NUMWORDS[w]!==undefined && NUMWORDS[w]<1000){val=NUMWORDS[w];used=[i];}
+    if(val===null)continue;
+    let total=val, j=i+1;
+    while(j<words.length){
+      const n=words[j].toLowerCase().replace(/[₹,]/g,'');
+      if(n==='hazaar'||n==='hajar'||n==='હજાર'||n==='हजार'||n==='हज़ार'){total=total*1000;used.push(j);j++;}
+      else if(n==='lakh'||n==='લાખ'){total=total*100000;used.push(j);j++;}
+      else if(NUMWORDS[n]!==undefined && NUMWORDS[n]<100 && total>=100 && total%100===0){total+=NUMWORDS[n];used.push(j);j++;}
+      else break;
+    }
+    if(!best||total>best.amount)best={amount:total,used:new Set(used)};
+  }
+  return best;
+}
+const FILLER=new Set(['rupiya','rupya','rs','nakho','nakhjo','nakhi','aapo','aapjo','liya','lidhu','lidha','aapya','aapyu','ma','me','na','ke','khata','khate','khatama','ane','and','aur','bhi','pan','chhe','che','hai','tha','karjo','karo','kar','note','not']);
+function cleanItem(words,used){
+  return words.filter((w,i)=>!used.has(i)&&!FILLER.has(w.toLowerCase()))
+    .join(' ').replace(/\s+/g,' ').trim();
+}
+function parseChunk(chunk){
+  const words=chunk.trim().replace(/[.!?।]/g,' ').split(/\s+/).filter(Boolean);
+  if(!words.length)return null;
+  const amt=parseAmountPhrase(words);
+  if(!amt||!amt.amount)return null;
+  const low=chunk.toLowerCase();
+  const isJama=/jama|જમા|जमा|replacement|replace/.test(low);
+  let item=cleanItem(words,amt.used)
+    .replace(/\b(jama|replacement|replace)\b/gi,'').replace(/જમા|जमा/g,'')
+    .replace(/\s+/g,' ').trim();
+  if(isJama&&!item)item=/replacement|replace/.test(low)?'Replacement jama':'Jama';
+  if(!item)item='Item';
+  item=item.charAt(0).toUpperCase()+item.slice(1);
+  return {item,amount:amt.amount,type:isJama?'jama':'udhaar'};
+}
+function titleName(n){return n.charAt(0).toUpperCase()+n.slice(1);}
+function parseEntry(text,knownNames){
+  knownNames=knownNames||[];
+  const src=' '+text.replace(/\n/g,' ')+' ';
+  // find customer segment starts
+  const marks=[];
+  const re=/([A-Za-z\u0A80-\u0AFF\u0900-\u097F]+(?:bhai|ben)?)\s+(?:na\s+khata\s+ma|na\s+khatama|ke\s+khate\s+me|ke\s+khata\s+me|ma|me)\b/gi;
+  let m;
+  while((m=re.exec(src))!==null){
+    const name=m[1];
+    if(FILLER.has(name.toLowerCase()))continue;
+    marks.push({name:titleName(name),start:m.index,end:m.index+m[0].length});
+  }
+  // known customer names mentioned without "ma"
+  knownNames.forEach(n=>{
+    const idx=src.toLowerCase().indexOf(n.toLowerCase());
+    if(idx>=0&&!marks.some(x=>Math.abs(x.start-idx)<3))
+      marks.push({name:n,start:idx,end:idx+n.length});
+  });
+  marks.sort((a,b)=>a.start-b.start);
+  const groups={};
+  const order=[];
+  function addGroup(name,body){
+    const chunks=body.split(/[,;]|\s+ane\s+|\s+aur\s+/i);
+    chunks.forEach(c=>{
+      const p=parseChunk(c);
+      if(!p)return;
+      if(!groups[name]){groups[name]=[];order.push(name);}
+      groups[name].push(p);
+    });
+  }
+  if(!marks.length)return {groups:[],order:[]};
+  for(let i=0;i<marks.length;i++){
+    const body=src.slice(marks[i].end, i+1<marks.length?marks[i+1].start:src.length);
+    addGroup(marks[i].name,body);
+  }
+  return {groups:order.map(n=>({name:n,items:groups[n]})),order};
+}
+/*PARSER END*/
+
+/* ---------- App state ---------- */
+const KEY='khataAgentV1';
+let db=load();
+let view={kind:'home'}; // home | agent | customer(id)
+let lang='gu-IN', recog=null, listening=false, deferredInstall=null;
+let stageGroups=null; // edited staging copy
+
+function load(){
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.customers)return d;}catch(e){}
+  return {customers:[],entries:[]};
+}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function fmt(n){return '₹'+Number(n||0).toLocaleString('en-IN');}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function custById(id){return db.customers.find(c=>c.id===id);}
+function totals(c){
+  let u=0,j=0;
+  db.entries.filter(e=>e.custId===c.id).forEach(e=>{if(e.type==='jama')j+=e.amount;else u+=e.amount;});
+  return {udhaar:u,jama:j,pending:(c.purana||0)+u-j};
+}
+function lastEntry(c){
+  const es=db.entries.filter(e=>e.custId===c.id);
+  if(!es.length)return 'Haju koi entry nathi';
+  const e=es[es.length-1];
+  return (e.type==='jama'?'Jama ':'')+e.item+' — '+fmt(e.amount);
+}
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';
+  clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500);
+}
+
+/* ---------- Views ---------- */
+function render(){
+  const v=document.getElementById('view'),bar=document.getElementById('inputbar'),
+        back=document.getElementById('backBtn'),title=document.getElementById('title');
+  if(view.kind==='home'){
+    back.style.display='none';bar.style.display='none';title.textContent='📒 Khata Agent';
+    let h='<button class="install" onclick="installApp()">📲 Install App</button>';
+    h+='<div class="chatrow" onclick="openAgent()"><div class="avatar agent">🎤</div><div class="mid">'
+      +'<div class="name">Khata Agent 📌</div><div class="sub">Bolo — hisaab khate ma jase. Send dabavo tyaare j save thase.</div></div></div>';
+    if(!db.customers.length)
+      h+='<div class="empty">Haju koi customer nathi.<br>Neeche thi pehlo customer umero,<br>ke Khata Agent ma boli ne entry karo.</div>';
+    db.customers.forEach(c=>{
+      const t=totals(c);
+      h+='<div class="chatrow" onclick="openCustomer(\''+c.id+'\')">'
+        +'<div class="avatar">'+esc(c.name.charAt(0).toUpperCase())+'</div>'
+        +'<div class="mid"><div class="name">'+esc(c.name)+'</div>'
+        +'<div class="sub">'+esc(c.mobile||'')+(c.mobile?' • ':'')+esc(lastEntry(c))+'</div></div>'
+        +'<div class="badge'+(t.pending<=0?' zero':'')+'">'+fmt(t.pending)+'</div></div>';
+    });
+    h+='<button class="addbtn" onclick="addCustomerForm()">➕ Naya Customer Umero</button>';
+    h+='<div class="tools"><button onclick="exportData()">⬇️ Backup (Export)</button>'
+      +'<button onclick="document.getElementById(\'importFile\').click()">⬆️ Backup Lavvo (Import)</button></div>';
+    v.innerHTML=h;
+  }else if(view.kind==='agent'){
+    back.style.display='block';bar.style.display='block';title.textContent='🎤 Khata Agent';
+    v.innerHTML='<div class="msg them">Namaste! 🙏 Ek pachhi ek customer bolo — badha nu hisaab neeche judtu jase.\n\nExample: "Rameshbhai ma chain spray ekso vees, colour spray ekso ensi. Noorbhai ma halogen ensi. Rameshbhai ma paanch hazaar jama."\n\n⚠️ Jyare sudhi <b>Send</b> nahi dabavo, kuch save nahi thay.</div>'
+      +'<div class="msg them">iPhone par: neeche na dabba par tap karo → keyboard no 🎤 mic dabavi ne bolo → bola hua likha aavse → Send dabavo.</div>';
+    updateStage();
+  }else{
+    const c=custById(view.id);if(!c){view={kind:'home'};return render();}
+    back.style.display='block';bar.style.display='block';title.textContent=c.name;
+    const t=totals(c);
+    let h='<div class="summary"><div><b>'+fmt(t.udhaar)+'</b><span>Kul Udhaar</span></div>'
+      +'<div><b>'+fmt(t.jama)+'</b><span>Kul Jama</span></div>'
+      +'<div><b>'+fmt(t.pending)+'</b><span>Pending Baki</span></div></div>';
+    h+='<button class="hisaabbtn" onclick="showHisaab(\''+c.id+'\')">🧾 Hisaab Juo / Moklo</button>';
+    if(c.purana)h+='<div class="msg them">Purana baki: '+fmt(c.purana)+'</div>';
+    const es=db.entries.filter(e=>e.custId===c.id);
+    if(!es.length)h+='<div class="empty">Haju koi entry nathi.<br>Neeche boli/likhi ne entry karo — aa khata ma j jase.</div>';
+    es.forEach(e=>{
+      const d=new Date(e.ts);
+      h+='<div class="msg '+(e.type==='jama'?'them':'me')+'">'
+        +(e.type==='jama'?'✅ Jama: ':'')+esc(e.item)+' — <b>'+fmt(e.amount)+'</b>'
+        +'<span class="time">'+d.toLocaleDateString('en-IN')+' '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})+'</span></div>';
+    });
+    v.innerHTML=h;updateStage();
+    window.scrollTo(0,document.body.scrollHeight);
+  }
+}
+function goHome(){view={kind:'home'};stopMic();render();}
+function openAgent(){view={kind:'agent'};render();micHintUpdate();}
+function openCustomer(id){view={kind:'customer',id};render();micHintUpdate();}
+
+/* ---------- Staging / Send ---------- */
+const txt=()=>document.getElementById('txt');
+function currentParse(){
+  const text=txt().value.trim();
+  if(!text)return {groups:[]};
+  if(view.kind==='customer'){
+    const c=custById(view.id);
+    // parse as if prefixed with this customer, unless another customer named
+    let r=parseEntry(text,db.customers.map(x=>x.name));
+    if(!r.groups.length)r=parseEntry(c.name+' ma '+text,[]);
+    // force all to this customer
+    const items=[];r.groups.forEach(g=>g.items.forEach(i=>items.push(i)));
+    return items.length?{groups:[{name:c.name,items}]}:{groups:[]};
+  }
+  return parseEntry(text,db.customers.map(x=>x.name));
+}
+function updateStage(){
+  const box=document.getElementById('stage');
+  if(view.kind==='home'){box.style.display='none';return;}
+  if(!stageGroups)stageGroups=currentParse().groups;
+  if(!stageGroups.length){box.style.display='none';box.innerHTML='';return;}
+  let h='<h3>📝 Judtu hisaab — Send dabavo tyaare j save thase</h3>';
+  stageGroups.forEach((g,gi)=>{
+    let tot=0;
+    h+='<div class="stagecust">'+esc(g.name)+'</div>';
+    g.items.forEach((it,ii)=>{
+      tot+=it.type==='jama'?-it.amount:it.amount;
+      h+='<div class="stageitem"><span class="it">'+(it.type==='jama'?'✅ ':'')+esc(it.item)+'</span>'
+        +'<input type="number" inputmode="numeric" value="'+it.amount+'" onchange="editStage('+gi+','+ii+',this.value)">'
+        +'<button class="del" onclick="delStage('+gi+','+ii+')">🗑</button></div>';
+    });
+    h+='<div class="hint">Kul: '+fmt(tot)+'</div>';
+  });
+  box.innerHTML=h;box.style.display='block';
+}
+function editStage(gi,ii,val){stageGroups[gi].items[ii].amount=Math.max(0,parseInt(val,10)||0);updateStage();}
+function delStage(gi,ii){
+  stageGroups[gi].items.splice(ii,1);
+  stageGroups=stageGroups.filter(g=>g.items.length);
+  updateStage();
+}
+function cancelStage(){
+  txt().value='';stageGroups=null;stopMic();updateStage();toast('Cancel — kuch save nahi thayu.');
+}
+function doSend(){
+  if(!stageGroups)stageGroups=currentParse().groups;
+  const groups=(stageGroups||[]).filter(g=>g.items.length);
+  if(!groups.length){
+    toast('⚠️ Haju kai bolayu/lakhayu nathi — pehla bolo ke lakho, pachhi Send dabavo. Naam + item + rakam bolo, jaise "Rameshbhai ma chain spray ekso vees".');
+    return;
+  }
+  let count=0;
+  groups.forEach(g=>{
+    let c=db.customers.find(x=>x.name.toLowerCase()===g.name.toLowerCase());
+    if(!c){c={id:uid(),name:g.name,mobile:'',purana:0};db.customers.push(c);}
+    g.items.forEach(it=>{
+      if(it.amount>0){db.entries.push({id:uid(),custId:c.id,ts:Date.now(),type:it.type,item:it.item,amount:it.amount});count++;}
+    });
+  });
+  save();
+  txt().value='';stageGroups=null;stopMic();
+  toast('✅ Save thay gayu — '+count+' entry khata ma gai.');
+  render();
+}
+document.addEventListener('input',e=>{
+  if(e.target.id==='txt'){stageGroups=null;updateStage();}
+});
+
+/* ---------- Mic ---------- */
+function micHintUpdate(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  document.getElementById('micHint').textContent=SR
+    ?'Mic dabavi ne bolo, judtu jase.'
+    :'iPhone: dabba par tap → keyboard 🎤 mic thi bolo.';
+}
+function setLang(l){
+  lang=l;
+  document.getElementById('langGu').classList.toggle('on',l==='gu-IN');
+  document.getElementById('langHi').classList.toggle('on',l==='hi-IN');
+  if(listening){stopMic();toggleMic();}
+}
+function toggleMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    toast('📱 iPhone par app no mic nathi chalto. Neeche na dabba par tap karo, keyboard no 🎤 mic dabavi ne bolo — likha aavse, pachhi Send dabavo.');
+    txt().focus();return;
+  }
+  if(listening){stopMic();return;}
+  recog=new SR();recog.lang=lang;recog.continuous=true;recog.interimResults=true;
+  let base=txt().value?txt().value.replace(/\s+$/,'')+' ':'';
+  recog.onresult=e=>{
+    let fin='',inter='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)fin+=e.results[i][0].transcript+' ';
+      else inter+=e.results[i][0].transcript;
+    }
+    if(fin)base+=fin;
+    txt().value=base+inter;stageGroups=null;updateStage();
+  };
+  recog.onerror=e=>{
+    if(e.error==='not-allowed')toast('🎤 Mic permission Allow karo, pachhi fari try karo.');
+    stopMic();
+  };
+  recog.onend=()=>{if(listening){try{recog.start();}catch(e){stopMic();}}};
+  try{recog.start();listening=true;document.getElementById('micBtn').classList.add('on');}
+  catch(e){toast('Mic chalu nahi thayo — dabba par tap kari keyboard mic thi bolo.');}
+}
+function stopMic(){
+  listening=false;
+  document.getElementById('micBtn').classList.remove('on');
+  if(recog){try{recog.stop();}catch(e){}recog=null;}
+}
+
+/* ---------- Customer / Hisaab / Backup / Install ---------- */
+function openModal(html){document.getElementById('sheet').innerHTML=html;document.getElementById('modal').style.display='flex';}
+function closeModal(){document.getElementById('modal').style.display='none';}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+
+function addCustomerForm(){
+  openModal('<h2>➕ Naya Customer</h2>'
+    +'<label>Naam</label><input id="ncName" placeholder="Rameshbhai">'
+    +'<label>Mobile number</label><input id="ncMobile" inputmode="tel" placeholder="98XXXXXXXX">'
+    +'<label>Purana baki (₹)</label><input id="ncPurana" inputmode="numeric" type="number" placeholder="0">'
+    +'<button class="big" onclick="addCustomer()">Save Karo</button>'
+    +'<button class="ghost" onclick="closeModal()">Cancel</button>');
+}
+function addCustomer(){
+  const name=document.getElementById('ncName').value.trim();
+  if(!name){toast('⚠️ Naam lakho pehla.');return;}
+  db.customers.push({id:uid(),name:titleName(name),
+    mobile:document.getElementById('ncMobile').value.trim(),
+    purana:parseInt(document.getElementById('ncPurana').value,10)||0});
+  save();closeModal();render();toast('✅ '+name+' umerai gayo.');
+}
+function hisaabText(c){
+  const t=totals(c);
+  let s='📒 *Radha Krishna Motors — Hisaab*\nCustomer: '+c.name+'\n';
+  s+='Purana baki: '+fmt(c.purana||0)+'\nKul Udhaar: '+fmt(t.udhaar)+'\nKul Jama: '+fmt(t.jama)+'\n';
+  s+='----------------\n*Pending Baki: '+fmt(t.pending)+'*\n----------------\n';
+  db.entries.filter(e=>e.custId===c.id).slice(-15).forEach(e=>{
+    const d=new Date(e.ts);
+    s+=d.toLocaleDateString('en-IN')+' '+(e.type==='jama'?'Jama: ':'')+e.item+' — '+fmt(e.amount)+'\n';
+  });
+  s+='\nDhanyavaad 🙏';
+  return s;
+}
+function showHisaab(id){
+  const c=custById(id),t=totals(c),text=hisaabText(c);
+  const mob=(c.mobile||'').replace(/\D/g,'');
+  const wa=mob?('https://wa.me/'+(mob.length===10?'91'+mob:mob)+'?text='+encodeURIComponent(text))
+              :('https://wa.me/?text='+encodeURIComponent(text));
+  openModal('<h2>🧾 '+esc(c.name)+' no Hisaab</h2>'
+    +'<pre class="hisaab">'+esc(text.replace(/\*/g,''))+'</pre>'
+    +'<button class="big" onclick="window.open(\''+wa+'\',\'_blank\')">💬 WhatsApp par Moklo</button>'
+    +'<button class="ghost" onclick="copyHisaab(\''+id+'\')">📋 Copy Karo</button>'
+    +'<button class="ghost" onclick="closeModal()">Bandh Karo</button>');
+}
+function copyHisaab(id){
+  const text=hisaabText(custById(id)).replace(/\*/g,'');
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast('📋 Hisaab copy thay gayo.'));
+  else toast('Copy nahi thayu — WhatsApp button vapro.');
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='khata-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  toast('⬇️ Backup download thay gayo.');
+}
+document.getElementById('importFile').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(t=>{
+    try{
+      const d=JSON.parse(t);
+      if(!d.customers||!d.entries)throw 0;
+      db=d;save();render();toast('✅ Backup aavi gayo — '+db.customers.length+' customer.');
+    }catch(err){toast('⚠️ Aa backup file barabar nathi.');}
+  });
+});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;});
+function installApp(){
+  if(deferredInstall){deferredInstall.prompt();return;}
+  openModal('<h2>📲 Install App</h2>'
+    +'<p><b>iPhone:</b> Safari ma kholo → Share ⬆️ dabavo → "Add to Home Screen" ➕ → Add ✅</p>'
+    +'<p><b>Android:</b> Chrome menu ⋮ → "Add to Home screen" / "Install app"</p>'
+    +'<p>हिंदी: iPhone पर Safari में खोलो → Share ⬆️ → "Add to Home Screen" ➕ → Add ✅</p>'
+    +'<button class="big" onclick="closeModal()">Samjai Gayu</button>');
+}
+render();micHintUpdate();
+</script>
+</body>
+</html>
