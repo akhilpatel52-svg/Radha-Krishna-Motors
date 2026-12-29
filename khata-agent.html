@@ -134,29 +134,65 @@ function parseAmountPhrase(words){
   }
   return best;
 }
-const FILLER=new Set(['રૂપિયા','રૂપીયા','નાખો','નાખજો','નાખી','આપો','આપજો','લીધા','લીધું','લીધી','ખાતા','ખાતામાં','ખાતે','માં','ના','ની','નું','અને','કરજો','કરો','નોંધ','रुपया','रुपये','रुपए','डालो','डाल','लिया','लिये','दिया','में','के','का','की','और','करदो','नोट','rupiya','rupya','rs','nakho','nakhjo','nakhi','aapo','aapjo','liya','lidhu','lidha','aapya','aapyu','ma','me','na','ke','khata','khate','khatama','ane','and','aur','bhi','pan','chhe','che','hai','tha','karjo','karo','kar','note','not']);
+const FILLER=new Set(['રૂપિયા','રૂપીયા','નાખો','નાખજો','નાખી','આપો','આપજો','લીધા','લીધું','લીધી','ખાતા','ખાતામાં','ખાતે','માં','ના','ની','નું','અને','કરજો','કરો','નોંધ','रुपया','रुपये','रुपए','डालो','डाल','लिया','लिये','दिया','में','के','का','की','और','करदो','नोट','rupiya','rupya','rs','nakho','nakhjo','nakhi','aapo','aapjo','liya','lidhu','lidha','aapya','aapyu','ma','me','na','ke','khata','khate','khatama','ane','and','aur','bhi','pan','chhe','che','hai','tha','karjo','karo','kar','note','not','નહીં','નથી','નહિ','नहीं','nahi','nahin','નાખવાના']);
 function cleanItem(words,used){
   return words.filter((w,i)=>!used.has(i)&&!FILLER.has(w.toLowerCase()))
     .join(' ').replace(/\s+/g,' ').trim();
 }
+function amountAt(words,i){
+  const clean=w=>w.toLowerCase().replace(/[₹,]/g,'').replace(/^[^\w\u0A80-\u0AFF\u0900-\u097F]+|[^\w\u0A80-\u0AFF\u0900-\u097F]+$/g,'');
+  const w=clean(words[i]);
+  let total=null,len=0,lastMult=0;
+  if(/^\d+$/.test(w)){total=parseInt(w,10);len=1;}
+  else if(NUMWORDS[w]!==undefined&&NUMWORDS[w]<1000){total=NUMWORDS[w];len=1;}
+  else return null;
+  let j=i+len;
+  while(j<words.length){
+    const n=clean(words[j]),nv=NUMWORDS[n];
+    if(nv===undefined)break;
+    if(nv===1000||nv===100000){total*=nv;lastMult=nv;len++;j++;}
+    else if(nv===100&&total<100&&!lastMult){total*=100;len++;j++;}
+    else if(total>=100&&total%100===0&&nv<100){total+=nv;len++;j++;}
+    else if(lastMult&&nv<lastMult&&total%lastMult===0){total+=nv;len++;j++;}
+    else break;
+  }
+  return total>0?{amount:total,len}:null;
+}
+function parseSequence(body){
+  const words=body.trim().replace(/[.!?।]/g,' ').split(/\s+/).filter(Boolean);
+  const items=[];let segStart=0,i=0;
+  const isJamaTok=w=>/^(jama|replacement|replace|જમા|जमा)$/i.test(w);
+  while(i<words.length){
+    const a=amountAt(words,i);
+    if(!a){i++;continue;}
+    const seg=words.slice(segStart,i);
+    let end=i+a.len,isJama=seg.some(isJamaTok);
+    // lookahead: "paanch hazaar jama" / "180 rupiya replacement na jama"
+    let j=end;
+    while(j<words.length&&FILLER.has(words[j].toLowerCase())&&!isJamaTok(words[j]))j++;
+    if(j<words.length&&isJamaTok(words[j])){
+      isJama=true;end=j+1;
+      while(end<words.length&&(FILLER.has(words[end].toLowerCase())||isJamaTok(words[end])))end++;
+    }
+    let item=cleanItem(seg,new Set())
+      .replace(/\b(jama|replacement|replace)\b/gi,'').replace(/જમા|जमा/g,'')
+      .replace(/\s+/g,' ').trim();
+    if(!item)item=isJama?(/replacement|replace/i.test(seg.join(' '))||/replacement|replace/i.test(words.slice(i,end).join(' '))?'Replacement jama':'Jama'):'Item';
+    item=item.charAt(0).toUpperCase()+item.slice(1);
+    items.push({item,amount:a.amount,type:isJama?'jama':'udhaar'});
+    i=end;segStart=i;
+  }
+  return items;
+}
 function parseChunk(chunk){
-  const words=chunk.trim().replace(/[.!?।]/g,' ').split(/\s+/).filter(Boolean);
-  if(!words.length)return null;
-  const amt=parseAmountPhrase(words);
-  if(!amt||!amt.amount)return null;
-  const low=chunk.toLowerCase();
-  const isJama=/jama|જમા|जमा|replacement|replace/.test(low);
-  let item=cleanItem(words,amt.used)
-    .replace(/\b(jama|replacement|replace)\b/gi,'').replace(/જમા|जमा/g,'')
-    .replace(/\s+/g,' ').trim();
-  if(isJama&&!item)item=/replacement|replace/.test(low)?'Replacement jama':'Jama';
-  if(!item)item='Item';
-  item=item.charAt(0).toUpperCase()+item.slice(1);
-  return {item,amount:amt.amount,type:isJama?'jama':'udhaar'};
+  const r=parseSequence(chunk);
+  return r.length?r[0]:null;
 }
 function titleName(n){return n.charAt(0).toUpperCase()+n.slice(1);}
 function normalizeText(text){
   let t=' '+text.replace(/\n/g,' ')+' ';
+  t=t.replace(/[૦-૯]/g,d=>'૦૧૨૩૪૫૬૭૮૯'.indexOf(d));
+  t=t.replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
   t=t.replace(/ખાતામાં|ખાતે|ખાતા\s+માં/g,' ma ');
   t=t.replace(/के\s+खाते\s+में|खाते\s+में|के\s+खाता\s+में/g,' me ');
   t=t.replace(/માં(?=[\s,;]|$)/g,' ma');
@@ -184,16 +220,22 @@ function parseEntry(text,knownNames){
     if(idx>=0&&!marks.some(x=>Math.abs(x.start-idx)<3))
       marks.push({name:n,start:idx,end:idx+n.length});
   });
+  // customer name without "ma" marker, e.g. "રમેશભાઈ 120 પ્લસ પ્લેટ 80"
+  const reBhai=/([A-Za-z\u0A80-\u0AFF\u0900-\u097F]+(?:bhai|ben|ભાઈ|બેન|भाई))(?=[\s,;]|$)/gi;
+  while((m=reBhai.exec(src))!==null){
+    if(marks.some(x=>Math.abs(x.start-m.index)<3))continue;
+    if(FILLER.has(m[1].toLowerCase()))continue;
+    marks.push({name:titleName(m[1]),start:m.index,end:m.index+m[0].length});
+  }
   marks.sort((a,b)=>a.start-b.start);
   const groups={};
   const order=[];
   function addGroup(name,body){
-    const chunks=body.split(/[,;]|\s+ane\s+|\s+aur\s+/i);
-    chunks.forEach(c=>{
-      const p=parseChunk(c);
-      if(!p)return;
-      if(!groups[name]){groups[name]=[];order.push(name);}
-      groups[name].push(p);
+    body.split(/[,;]/).forEach(c=>{
+      parseSequence(c).forEach(p=>{
+        if(!groups[name]){groups[name]=[];order.push(name);}
+        groups[name].push(p);
+      });
     });
   }
   if(!marks.length)return {groups:[],order:[]};
