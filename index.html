@@ -1092,10 +1092,9 @@ function copyUpi(btn){var done=function(){if(btn){btn.textContent="✅ કૉપ
   else fallbackCopyUpi(done)}
 function fallbackCopyUpi(done){var t=document.createElement("textarea");t.value=OWNER_UPI;t.style.position="fixed";t.style.opacity="0";
   document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(e){}document.body.removeChild(t);done()}
-/* Owner 2027-01-01: personal UPI ID par amount-bhara upi:// link PhonePe/NPCI
-   security decline karta hai, isliye link button hataya. Customer UPI ID +
-   amount copy karke apni UPI app me "Pay to UPI ID" se pay kare, ya dusre
-   phone se QR scan kare — ye rasta decline nahi hota. */
+/* Owner 2027-01-01: Pay via UPI App button wapas rakha — direct UPI app
+   khulni chahiye. Saath me QR, Copy UPI ID aur Copy Amount bhi rakhe,
+   taaki app se decline ho to customer copy/QR se pay kar sake. */
 function copyAmount(amt,btn){var val=String(Math.round(Number(amt)||0));
   var done=function(){if(btn){var old=btn.textContent;btn.textContent="✅ રકમ કૉપી થઈ ગઈ (Amount Copied) — ₹"+val;
     setTimeout(function(){btn.textContent=old},2000)}};
@@ -1103,11 +1102,18 @@ function copyAmount(amt,btn){var val=String(Math.round(Number(amt)||0));
   else fallbackCopyText(val,done)}
 function fallbackCopyText(val,done){var t=document.createElement("textarea");t.value=val;t.style.position="fixed";t.style.opacity="0";
   document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(e){}document.body.removeChild(t);done()}
+/* Decline fix koshish 2027-01-01: sahi NPCI format - amount 2930.00,
+   pn bank naam RAMESHWAR, tn note. Personal UPI ID par kuch apps phir
+   bhi decline kar sakti hai, isliye bina-amount wala dusra button bhi:
+   app khulegi, customer amount khud dalega. */
+function upiPayLink(amt){var a=(Math.round(Number(amt)||0)).toFixed(2);
+  return "upi://pay?pa="+OWNER_UPI+"&pn=RAMESHWAR&am="+a+"&cu=INR&tn=Radha%20Krishna%20Motors%20Order"}
+function upiOpenLink(){return "upi://pay?pa="+OWNER_UPI+"&pn=RAMESHWAR&cu=INR"}
 function payStepsHtml(amt){return '1) ઉપરથી <b>UPI ID કૉપી</b> કરો &nbsp; 2) PhonePe / GPay / Paytm ખોલી <b>"Pay to UPI ID"</b> માં પેસ્ટ કરો &nbsp; 3) રકમ <b>'+money(amt)+'</b> નાખો, નામ <b>RAMESHWAR</b> ચેક કરી પેમેન્ટ કરો.<br>બીજા ફોનથી ઉપરનો QR સ્કેન કરીને પણ પેમેન્ટ થશે.<br>(Copy the UPI ID, paste it in your UPI app under "Pay to UPI ID", enter '+money(amt)+', check the name RAMESHWAR and pay. Or scan the QR from another phone.)'}
 function renderUpiBox(grand){var ar=document.getElementById("upiArrow");if(ar)ar.textContent=upiOpen?"▲":"▼";
   if(!upiOpen){document.getElementById("upiBox").innerHTML="";return}
   var amt=(grand&&grand>0)?'UPI પર <b>'+money(grand)+'</b> મોકલો: ':'UPI ID: ';
-  var payBtn=(grand&&grand>0)?'<button type="button" class="btn" onclick="copyAmount('+grand+',this)">📋 રકમ કૉપી કરો (Copy Amount) — '+money(grand)+'</button><div class="hint">'+payStepsHtml(grand)+'</div>':"";
+  var payBtn=(grand&&grand>0)?'<a class="btn" href="'+upiPayLink(grand)+'">📱 UPI એપથી પેમેન્ટ કરો (Pay via UPI App) — '+money(grand)+'</a><a class="btn white" href="'+upiOpenLink()+'">📱 UPI એપ ખોલો, રકમ જાતે નાખો (Open UPI App, enter amount) — decline આવે તો આ દબાવો</a><button type="button" class="btn" onclick="copyAmount('+grand+',this)">📋 રકમ કૉપી કરો (Copy Amount) — '+money(grand)+'</button><div class="hint">'+payStepsHtml(grand)+'</div>':"";
   document.getElementById("upiBox").innerHTML=
     '<div class="hint">'+amt+'<b>'+OWNER_UPI+'</b>'+
     '<button type="button" class="btn white" onclick="copyUpi(this)">📋 UPI ID કૉપી કરો (Copy UPI ID)</button>'+
@@ -1651,7 +1657,7 @@ function openPaymentPage(prep){pendingPay=prep;
   var amtHtml=amt>0?
     '<div>UPI પર આટલા મોકલો (Pay this amount)</div><div class="payamt">'+money(amt)+"</div>":
     '<div class="payamt">₹0</div><div class="hint">વધારાનું પેમેન્ટ નથી — ડિલિવરી ચાર્જ ઓછો થવાથી કુલ વધ્યું નથી. સીધો ઓર્ડર મોકલો.<br>(No extra payment — delivery charge dropped, so the total did not rise.)</div>';
-  var payBtn=amt>0?'<button type="button" class="btn green" onclick="copyAmount('+amt+',this)">📋 રકમ કૉપી કરો (Copy Amount) — '+money(amt)+"</button>":"";
+  var payBtn=amt>0?'<a class="btn green" href="'+upiPayLink(amt)+'">📱 UPI એપથી પેમેન્ટ કરો (Pay via UPI App) — '+money(amt)+'</a><a class="btn white" href="'+upiOpenLink()+'">📱 UPI એપ ખોલો, રકમ જાતે નાખો (Open UPI App, enter amount) — decline આવે તો આ દબાવો</a><button type="button" class="btn green" onclick="copyAmount('+amt+',this)">📋 રકમ કૉપી કરો (Copy Amount) — '+money(amt)+"</button>":"";
   document.getElementById("payBody").innerHTML=
     "<h2>"+head+"</h2>"+
     (isAdd?'<div class="hint">નવું કુલ (New Total): <b>'+money(prep.newGrand)+
@@ -2954,7 +2960,7 @@ else if((!customer||!customer.mobile)&&!load("rkm_details_dismissed",false))open
   };
   /* Fresh-version check (2026-12-28): a cached old page must not stay.
      Bump APP_VERSION and version.json together on every publish. */
-  var APP_VERSION=99;
+  var APP_VERSION=100;
   function checkFreshVersion(){
     try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
       .then(function(r){return r.ok?r.json():null})
